@@ -85,11 +85,13 @@ type Def = {
 const EVERYONE: readonly EditableRole[] = ["operator", "referee", "coach", "scout", "viewer"];
 const OPERATOR: readonly EditableRole[] = ["operator"];
 const MATCH_CREW: readonly EditableRole[] = ["operator", "referee"];
+/** Generate: a coach prints for the SSB they look after only (no `scope:all-clubs`). */
+const OPERATOR_AND_COACH: readonly EditableRole[] = ["operator", "coach"];
 const SCOUTING: readonly EditableRole[] = ["operator", "scout"];
 const NOBODY_ELSE: readonly EditableRole[] = [];
 const UNIT_LOGIN: readonly EditableRole[] = ["unit_bisnis"];
 /**
- * Everyone but the coach. A coach's menus are DSP, Competition and Player Intelligence — nothing else
+ * Everyone but the coach. A coach's menus are DSP, Competition, Player Intelligence and Generate — nothing else
  * unless a Super Admin grants it — and, within those, only the SSB they look after (`scope:all-clubs`).
  */
 const NOT_COACH: readonly EditableRole[] = ["operator", "referee", "scout", "viewer"];
@@ -563,9 +565,9 @@ const DEFS: Record<Capability, Def> = {
   /* Generate (name tags & certificates) */
   "generate.nametag:view": {
     label: msg("Membuka Name Tag"),
-    description: msg("Menu Generate → Name Tag: pilih turnamen dan SSB, lalu unduh name tag pemain & pelatih (PDF). Name tag memuat NISN dan tanggal lahir."),
+    description: msg("Menu Generate → Name Tag: pilih turnamen dan SSB, lalu unduh name tag pemain & pelatih (PDF). Name tag memuat NISN dan tanggal lahir. Pelatih hanya melihat SSB yang diasuhnya."),
     kind: "menu",
-    defaults: OPERATOR,
+    defaults: OPERATOR_AND_COACH,
   },
   "generate.nametag:template": {
     label: msg("Mengatur template name tag"),
@@ -576,9 +578,9 @@ const DEFS: Record<Capability, Def> = {
   },
   "generate.certificate:view": {
     label: msg("Membuka Sertifikat"),
-    description: msg("Menu Generate → Sertifikat: pilih turnamen dan KU, pilih pemain, lalu unduh sertifikat (PDF)."),
+    description: msg("Menu Generate → Sertifikat: pilih turnamen dan KU yang sudah selesai, pilih pemain, lalu unduh sertifikat (PDF). Pelatih hanya melihat pemain SSB yang diasuhnya."),
     kind: "menu",
-    defaults: OPERATOR,
+    defaults: OPERATOR_AND_COACH,
   },
   "generate.certificate:template": {
     label: msg("Mengatur template sertifikat"),

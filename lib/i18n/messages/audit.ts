@@ -35,6 +35,8 @@ export const audit = {
   "Pertandingan berakhir {a}-{b} pada menit {n}": "Match ended {a}-{b} at minute {n}",
   "Kejadian dicatat: {type} menit {n}": "Event recorded: {type} at minute {n}",
   "{event} — {player}, menit {n}": "{event} — {player}, minute {n}",
+  "{event} — {player}, menit {n} (direct)": "{event} — {player}, minute {n} (direct)",
+  "{event} — {player}, menit {n} (non direct, assist {assist})": "{event} — {player}, minute {n} (non direct, assist {assist})",
   "Kejadian {event} menit {n} dibatalkan (salah catat)": "Event {event} at minute {n} undone (recorded by mistake)",
   "Kejadian dibatalkan — {reason}": "Event voided — {reason}",
   "Hasil {a}-{b} dikonfirmasi; klasemen & statistik diperbarui": "Result {a}-{b} confirmed; standings & statistics updated",
