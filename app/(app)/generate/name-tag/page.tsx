@@ -21,12 +21,14 @@ export default async function NameTagPage({ searchParams }: { searchParams: Prom
   const { t, fmt } = await getI18n();
   const user = await requireCapability("generate.nametag:view");
   const { turnamen, klub } = await searchParams;
-  const [competitions, clubScope] = await Promise.all([getPrintCompetitions(await getCompetitionScope()), getClubScope()]);
+  const [competitionScope, clubScope] = await Promise.all([getCompetitionScope(), getClubScope()]);
+  const competitions = await getPrintCompetitions(competitionScope, clubScope);
   const competition = competitions.find((c) => c.id === turnamen) ?? null;
   const [template, clubs] = competition
     ? await Promise.all([getPrintTemplate(competition.id, "name_tag"), getPrintClubs(competition.id, clubScope)])
     : [null, []];
-  const club = clubs.find((c) => c.id === klub) ?? null;
+  // A coach usually has one SSB in the Turnamen: no need to pick it.
+  const club = clubs.find((c) => c.id === klub) ?? (!klub && clubScope && clubs.length === 1 ? clubs[0] : null);
   const records = competition && club ? await getNameTagRecords(competition, club, { t, fmt }) : [];
   const players = records.filter((r) => r.kind === "player").length;
 

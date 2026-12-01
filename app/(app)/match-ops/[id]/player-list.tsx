@@ -8,7 +8,9 @@ import {
   ChevronDown,
   Ellipsis,
   Flag,
+  Goal,
   Minus,
+  Sparkles,
   Users,
 } from "lucide-react";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
@@ -147,18 +149,37 @@ export function PlayerList({
       }
     });
 
-  const fire = (sheet: TeamSheet, p: RosterPlayer, def: QuickButtonDef) => {
+  /** The goal pop-up: which scorer it is for (direct / non direct + assister is asked there). */
+  const [goalFor, setGoalFor] = React.useState<{ sheet: TeamSheet; p: RosterPlayer } | null>(null);
+
+  /**
+   * One tap. A goal is only sent from the goal pop-up, with `assist`: `null` = direct, a team-mate
+   * = non direct (the assist is recorded with it).
+   */
+  const fire = (sheet: TeamSheet, p: RosterPlayer, def: QuickButtonDef, assist?: RosterPlayer | null) => {
     const key = `${p.id}:${def.type}`;
     if (inFlight.has(key)) return; // ignore a double tap on the same button
     setInFlight((s) => new Set(s).add(key));
     start(async () => {
       addOptimistic({ playerId: p.id, type: def.type });
+      if (def.type === "goal" && assist) addOptimistic({ playerId: assist.id, type: "assist" });
       try {
-        const r = await quickEvent({ matchId, clubId: sheet.club.id, playerId: p.id, type: def.type });
+        const r = await quickEvent({
+          matchId,
+          clubId: sheet.club.id,
+          playerId: p.id,
+          type: def.type,
+          ...(def.type === "goal" ? { assistPlayerId: assist?.id ?? null } : {}),
+        });
         const label = EVENT_LABEL[r.type] ? t.dyn(EVENT_LABEL[r.type]) : t(def.full);
+        const how = def.type !== "goal"
+          ? r.linked ? ` · ${t("terhubung dengan gol/assist")}` : ""
+          : assist
+            ? ` · ${t("assist {name}", { name: `${assist.number ? `#${assist.number} ` : ""}${assist.name}` })}`
+            : ` · ${t("Direct")}`;
         toast.success(
           t("{label} · menit {minute}'", { label, minute: r.minute }),
-          `${p.number ? `#${p.number} ` : ""}${p.name} (${sheet.club.short})${r.linked ? ` · ${t("terhubung dengan gol/assist")}` : ""}`,
+          `${p.number ? `#${p.number} ` : ""}${p.name} (${sheet.club.short})${how}`,
           { duration: 8000, action: { label: t("Batalkan"), onClick: () => undo(r.eventId) } },
         );
       } catch (e) {
@@ -313,7 +334,7 @@ export function PlayerList({
                     canQuick={canQuick}
                     canRecord={canRecord}
                     inFlight={inFlight}
-                    onQuick={(def) => fire(team, p, def)}
+                    onQuick={(def) => (def.type === "goal" ? setGoalFor({ sheet: team, p }) : fire(team, p, def))}
                     onMore={() => { setInitialType(undefined); setTarget({ id: p.id, clubId: team.club.id }); }}
                     onSubstitute={() => { setInitialType("substitution"); setTarget({ id: p.id, clubId: team.club.id }); }}
                   />
@@ -356,7 +377,125 @@ export function PlayerList({
           )}
         </DialogContent>
       </Dialog>
+
+      <Dialog open={goalFor !== null} onOpenChange={(v) => { if (!v) setGoalFor(null); }}>
+        <DialogContent
+          title={t("Catat Gol")}
+          description={goalFor ? t("Gol {name} ({club}) — direct atau non direct?", { name: `${goalFor.p.number ? `#${goalFor.p.number} ` : ""}${goalFor.p.name}`, club: goalFor.sheet.club.short }) : undefined}
+          className="max-w-md"
+        >
+          {goalFor && (
+            <GoalChoice
+              key={goalFor.p.id}
+              teamMates={goalFor.sheet.players.filter((x) => x.id !== goalFor.p.id && x.state === "playing" && !((shown[x.id]?.red ?? 0) > 0))}
+              onSave={(assist) => {
+                const { sheet, p } = goalFor;
+                setGoalFor(null);
+                fire(sheet, p, QUICK[0], assist);
+              }}
+              onCancel={() => setGoalFor(null)}
+            />
+          )}
+        </DialogContent>
+      </Dialog>
     </Card>
+  );
+}
+
+/**
+ * The goal pop-up: "Direct" saves the goal at once; "Non direct" asks who gave the assist (a
+ * team-mate on the pitch) and the goal is only saved once one is picked.
+ */
+function GoalChoice({
+  teamMates,
+  onSave,
+  onCancel,
+}: {
+  teamMates: RosterPlayer[];
+  onSave: (assist: RosterPlayer | null) => void;
+  onCancel: () => void;
+}) {
+  const t = useT();
+  const [mode, setMode] = React.useState<"assisted" | null>(null);
+  const [assist, setAssist] = React.useState<RosterPlayer | null>(null);
+
+  return (
+    <div className="space-y-4">
+      <div className="grid grid-cols-2 gap-2">
+        <button
+          type="button"
+          onClick={() => onSave(null)}
+          className={cn(
+            "flex h-24 flex-col items-center justify-center gap-1.5 rounded-2xl text-sm font-bold outline-none transition-all focus-visible:ring-2 focus-visible:ring-brand/50 active:scale-95",
+            MATCH_EVENT_STYLE.goal.tile,
+          )}
+        >
+          <Goal className="size-6" />
+          {t("Direct")}
+          <span className="text-[10px] font-medium opacity-80">{t("Tanpa assist — langsung simpan")}</span>
+        </button>
+        <button
+          type="button"
+          aria-pressed={mode === "assisted"}
+          onClick={() => setMode("assisted")}
+          className={cn(
+            "flex h-24 flex-col items-center justify-center gap-1.5 rounded-2xl text-sm font-bold outline-none transition-all focus-visible:ring-2 focus-visible:ring-brand/50 active:scale-95",
+            mode === "assisted" ? "bg-block-blue text-white ring-2 ring-night" : MATCH_EVENT_STYLE.assist.tile,
+          )}
+        >
+          <Sparkles className="size-6" />
+          {t("Non direct")}
+          <span className="text-[10px] font-medium opacity-80">{t("Dengan assist — pilih pemberinya")}</span>
+        </button>
+      </div>
+
+      {mode === "assisted" && (
+        <section aria-label={t("Pemberi assist")} className="space-y-2">
+          <p className="text-[10px] font-semibold uppercase tracking-wider text-ink-muted">{t("Pemberi assist (wajib)")}</p>
+          {teamMates.length === 0 ? (
+            <p className="rounded-xl bg-surface-2 px-3 py-4 text-center text-xs text-ink-muted">
+              {t("Tidak ada rekan setim di lapangan yang bisa dipilih. Catat sebagai gol direct.")}
+            </p>
+          ) : (
+            <ul className="grid max-h-64 grid-cols-1 gap-1.5 overflow-y-auto pr-0.5 sm:grid-cols-2">
+              {teamMates.map((x) => {
+                const picked = assist?.id === x.id;
+                return (
+                  <li key={x.id}>
+                    <button
+                      type="button"
+                      aria-pressed={picked}
+                      onClick={() => setAssist(x)}
+                      className={cn(
+                        "flex w-full min-w-0 items-center gap-2.5 rounded-xl p-2 text-left ring-1 transition-colors",
+                        picked ? "bg-night text-white ring-night" : "bg-surface ring-line hover:bg-surface-2",
+                      )}
+                    >
+                      <span className={cn("grid size-9 shrink-0 place-items-center rounded-full font-display text-base leading-none", picked ? "bg-white text-night" : "bg-night text-white")}>
+                        {x.number ?? "–"}
+                      </span>
+                      <span className="min-w-0">
+                        <span className="block truncate text-xs font-semibold">{x.name}</span>
+                        <span className={cn("block truncate text-[10px]", picked ? "text-white/70" : "text-ink-muted")}>{positionText(x.position, t)}</span>
+                      </span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </section>
+      )}
+
+      <div className="flex justify-end gap-2">
+        <Button variant="outline" size="sm" onClick={onCancel}>{t("Batal")}</Button>
+        {mode === "assisted" && (
+          <Button size="sm" disabled={!assist} onClick={() => assist && onSave(assist)}>
+            <Goal className="size-3.5" /> {t("Simpan gol")}
+          </Button>
+        )}
+      </div>
+    </div>
   );
 }
 
