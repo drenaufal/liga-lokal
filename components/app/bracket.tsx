@@ -3,7 +3,7 @@ import type { MatchRowData } from "./match-row";
 import { STAGE_LABEL } from "@/lib/status";
 import { matchWinnerSide, placeholderLabel } from "@/lib/fixtures";
 import { ClubCrest } from "./club-crest";
-import { MemberLink } from "./member-link";
+import { MatchLink } from "./match-link";
 import { getT } from "@/lib/i18n/server";
 
 /**
@@ -68,8 +68,8 @@ async function BracketMatch({ m }: { m: MatchRowData }) {
   const pens = level && m.homePenalties != null && m.awayPenalties != null;
 
   return (
-    <MemberLink
-      href={`/match-ops/${m.id}`}
+    <MatchLink
+      match={m}
       className="block overflow-hidden rounded-lg border border-line bg-surface-2/40 transition-colors hover:border-brand/40"
     >
       <BracketSide
@@ -102,7 +102,7 @@ async function BracketMatch({ m }: { m: MatchRowData }) {
               : t("Selesai")
             : t("Terjadwal")}
       </div>
-    </MemberLink>
+    </MatchLink>
   );
 }
 

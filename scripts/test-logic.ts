@@ -471,7 +471,8 @@ ok(["/kompetisi/baru", `/kompetisi/${compId}/ubah`, `/kompetisi/${compId}/ku/bar
 ok(["/registry/pemain", "/match-ops", "/dsp", "/command-center", "/ai-scout", "/pengaturan", "/akun", "/api/search", "/player-intelligence/../registry", "/player-intelligence/extra"].every((p) => !open(p)), "everything else needs an account");
 ok(!open("/kompetisi", "POST") && !open(`/kompetisi/${compId}`, "POST") && !open("/player-intelligence/formula", "PUT") && open("/kompetisi", "HEAD"), "a visitor can only read: POSTs (Server Function calls) are never let through");
 
-ok(isOpenApi("GET", "/api/live") && isOpenApi("GET", `/api/media/${compId}`) && isOpenApi("HEAD", "/api/live"), "a visitor can read the live feed and open an image by its id");
+ok(isOpenApi("GET", "/api/live") && isOpenApi("GET", `/api/media/${compId}`) && isOpenApi("HEAD", "/api/live") && isOpenApi("GET", `/api/matches/${compId}/statistik`), "a visitor can read the live feed, open an image by its id and read a finished match's statistics");
+ok(!isOpenApi("POST", `/api/matches/${compId}/statistik`) && !isOpenApi("GET", `/api/matches/${compId}`) && !isOpenApi("GET", "/api/matches/abc/statistik"), "only GET on the statistics path of a match id is open");
 ok(!isOpenApi("POST", "/api/live") && !isOpenApi("GET", "/api/media") && !isOpenApi("GET", "/api/media/abc") && !isOpenApi("GET", `/api/media/${compId}/x`) && !isOpenApi("GET", "/api/search") && !isOpenApi("GET", "/api/auth/session") && !isOpenApi("GET", "/api/live/x") && !isOpenApi("POST", `/api/media/${compId}`), "no other API route, write or look-alike path is open to a visitor");
 
 console.log("\n[live feed]");

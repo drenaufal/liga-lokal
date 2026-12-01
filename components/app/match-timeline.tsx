@@ -178,6 +178,13 @@ function EventBody({
   pending?: boolean;
 }) {
   const t = useT();
+  const [confirming, setConfirming] = React.useState(false);
+  // the second tap has to follow soon, else the button goes back to its plain state
+  React.useEffect(() => {
+    if (!confirming) return;
+    const id = window.setTimeout(() => setConfirming(false), 4000);
+    return () => window.clearTimeout(id);
+  }, [confirming]);
   return (
     <div className="group flex min-w-0 max-w-full items-center gap-1.5 rounded-xl px-2 py-1.5 hover:bg-surface-2">
       <Icon className={cn("size-3.5 shrink-0", tone ?? "text-ink-muted")} />
@@ -193,14 +200,29 @@ function EventBody({
         </p>
         {e.recorderName && <p className="truncate text-[9px] text-ink-muted">{t("Dicatat oleh {name}", { name: e.recorderName })}</p>}
       </div>
+      {/* Always shown (not only on hover — operators use touch screens). Being always in reach,
+          it asks for a second tap before the event is voided. */}
       {canEdit && (
         <button
-          onClick={onVoid}
+          type="button"
+          onClick={() => {
+            if (confirming) {
+              setConfirming(false);
+              onVoid?.();
+            } else setConfirming(true);
+          }}
+          onBlur={() => setConfirming(false)}
           disabled={pending}
-          className="opacity-0 transition-opacity group-hover:opacity-100"
-          title={t("Batalkan kejadian")}
+          className={cn(
+            "grid h-7 shrink-0 place-items-center rounded-full ring-1 transition-colors disabled:opacity-40",
+            confirming
+              ? "bg-danger px-2.5 text-[10px] font-bold text-white ring-danger"
+              : "w-7 bg-danger/10 text-danger ring-danger/20 hover:bg-danger hover:text-white",
+          )}
+          title={confirming ? t("Ketuk lagi untuk membatalkan kejadian") : t("Batalkan kejadian")}
+          aria-label={confirming ? t("Ketuk lagi untuk membatalkan kejadian") : t("Batalkan kejadian")}
         >
-          <Ban className="size-3 text-danger" />
+          {confirming ? t("Hapus?") : <Ban className="size-3.5" />}
         </button>
       )}
     </div>

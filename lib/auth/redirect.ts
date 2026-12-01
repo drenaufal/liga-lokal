@@ -28,12 +28,18 @@ const OPEN_VIEWS = [
 ];
 
 /**
- * The only API routes a visitor may call, both read-only:
+ * The only API routes a visitor may call, all read-only:
  *   - `/api/live`: the public live feed behind the home page slider (scores and match events);
  *   - `/api/media/<id>`: images (club logos, photos) shown on the open pages. The route itself
  *     serves a visitor only rows stored as images — documents (ID, licence, receipts) need an account.
+ *   - `/api/matches/<id>/statistik`: team statistics of a finished match, for the pop-up on the
+ *     open competition pages. The route answers only for completed matches.
  */
-const OPEN_APIS = [/^\/api\/live$/, new RegExp(`^/api/media/${UUID}$`, "i")];
+const OPEN_APIS = [
+  /^\/api\/live$/,
+  new RegExp(`^/api/media/${UUID}$`, "i"),
+  new RegExp(`^/api/matches/${UUID}/statistik$`, "i"),
+];
 
 export function isOpenApi(method: string, pathname: string) {
   return (method === "GET" || method === "HEAD") && OPEN_APIS.some((re) => re.test(pathname));

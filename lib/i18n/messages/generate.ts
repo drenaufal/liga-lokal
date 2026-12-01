@@ -8,10 +8,10 @@ export const generate = {
   "Membuka Sertifikat": "Open Certificate",
   "Mengatur template name tag": "Manage the name tag template",
   "Mengatur template sertifikat": "Manage the certificate template",
-  "Menu Generate → Name Tag: pilih turnamen dan SSB, lalu unduh name tag pemain & pelatih (PDF). Name tag memuat NISN dan tanggal lahir.":
-    "Generate → Name Tag: choose a tournament and a club, then download the name tags of its players and coaches (PDF). Name tags show the NISN and date of birth.",
-  "Menu Generate → Sertifikat: pilih turnamen dan KU, pilih pemain, lalu unduh sertifikat (PDF).":
-    "Generate → Certificate: choose a tournament and an age group, pick the players, then download their certificates (PDF).",
+  "Menu Generate → Name Tag: pilih turnamen dan SSB, lalu unduh name tag pemain & pelatih (PDF). Name tag memuat NISN dan tanggal lahir. Pelatih hanya melihat SSB yang diasuhnya.":
+    "Generate → Name Tag: choose a tournament and a club, then download the name tags of its players and coaches (PDF). Name tags show the NISN and date of birth. Coaches only see the club they look after.",
+  "Menu Generate → Sertifikat: pilih turnamen dan KU yang sudah selesai, pilih pemain, lalu unduh sertifikat (PDF). Pelatih hanya melihat pemain SSB yang diasuhnya.":
+    "Generate → Certificate: choose a tournament and a finished age group, pick the players, then download their certificates (PDF). Coaches only see the players of the club they look after.",
   "Mengunggah, mengganti, dan mengatur posisi isian template name tag tiap turnamen.":
     "Upload, replace and position the values of each tournament's name tag template.",
   "Mengunggah, mengganti, dan mengatur posisi isian template sertifikat tiap turnamen.":
@@ -28,6 +28,10 @@ export const generate = {
   "{players} pemain dan {coaches} pelatih. Satu halaman per orang.": "{players} {players|player|players} and {coaches} {coaches|coach|coaches}. One page per person.",
   "SSB ini belum memiliki pemain terdaftar di KU turnamen ini maupun pelatih.": "This club has no players registered in this tournament's age groups and no coaches.",
   "Pemain · {ku}": "Players · {ku}",
+  "{ku} · belum selesai": "{ku} · not finished",
+  "Sertifikat belum bisa dibuat": "Certificates are not available yet",
+  "Sertifikat {ku} baru bisa dibuat setelah KU selesai. Status sekarang: {status}.":
+    "{ku} certificates can be made once the age group has finished. Current status: {status}.",
   "{n} pemain dari {clubs} SSB. Satu halaman per pemain.": "{n} {n|player|players} from {clubs} {clubs|club|clubs}. One page per player.",
   "Belum ada pemain di KU ini. Tambahkan peserta dan daftarkan pemainnya terlebih dahulu.": "No players in this age group yet. Add participants and register their players first.",
   "Contoh Pemain": "Sample Player",

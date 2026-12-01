@@ -261,10 +261,17 @@ export async function addEvent(formData: FormData) {
  * puts it on the timeline straight away. Returns what was recorded so the page
  * can offer "Batalkan".
  */
-export async function quickEvent(input: { matchId: string; clubId: string; playerId: string; type: string }) {
+/**
+ * A one-tap event. A goal always comes from the goal pop-up, which says whether it was direct
+ * (`assistPlayerId: null`) or non direct, with the team-mate who gave the assist.
+ */
+export async function quickEvent(input: { matchId: string; clubId: string; playerId: string; type: string; assistPlayerId?: string | null }) {
   const t = await getT();
   const user = await actionUser("match:events");
   if (!(QUICK_TYPES as readonly string[]).includes(input.type)) throw new Error(t("Jenis kejadian tidak valid"));
+  if (input.type === "goal" && input.assistPlayerId === undefined) throw new Error(t("Pilih gol direct atau non direct."));
+  if (input.type === "goal" && input.assistPlayerId != null && !z.string().uuid().safeParse(input.assistPlayerId).success)
+    throw new Error(t("Pilih pemberi assist untuk gol non direct."));
   await assertMatchAccess(input.matchId);
   const r = await recordQuickEvent({
     matchId: input.matchId,
@@ -272,11 +279,14 @@ export async function quickEvent(input: { matchId: string; clubId: string; playe
     playerId: input.playerId,
     type: input.type as QuickType,
     userId: user.id,
+    ...(input.type === "goal" ? { assistPlayerId: input.assistPlayerId ?? null } : {}),
   });
   await recordAudit({
     actorId: user.id, actorName: user.name, actorRole: user.role,
     action: "match.event.create", entityType: "match", entityId: input.matchId,
-    summary: auditText("{event} — {player}, menit {n}", { event: EVENT_LABEL[r.type] ?? r.type, player: (r.jerseyNumber ? "#" + r.jerseyNumber + " " : "") + r.playerName, n: r.minute }),
+    summary: r.type === "goal"
+      ? auditText(r.assistName ? "{event} — {player}, menit {n} (non direct, assist {assist})" : "{event} — {player}, menit {n} (direct)", { event: EVENT_LABEL[r.type] ?? r.type, player: (r.jerseyNumber ? "#" + r.jerseyNumber + " " : "") + r.playerName, n: r.minute, assist: r.assistName ?? "" })
+      : auditText("{event} — {player}, menit {n}", { event: EVENT_LABEL[r.type] ?? r.type, player: (r.jerseyNumber ? "#" + r.jerseyNumber + " " : "") + r.playerName, n: r.minute }),
   });
   rev(input.matchId, r.tournamentId);
   return {
@@ -284,6 +294,7 @@ export async function quickEvent(input: { matchId: string; clubId: string; playe
     type: r.type,
     minute: r.minute,
     linked: r.linked,
+    assistName: r.assistName,
     playerName: r.playerName,
     jerseyNumber: r.jerseyNumber,
   };

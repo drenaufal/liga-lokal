@@ -31,6 +31,8 @@ export type QuickEventResult = {
   minute: number;
   /** The assist was tied to a goal (or the goal to an assist already recorded). */
   linked: boolean;
+  /** Non-direct goal from the goal pop-up: who gave the assist. */
+  assistName: string | null;
   playerName: string;
   jerseyNumber: number | null;
   tournamentId: string;
@@ -46,10 +48,16 @@ export async function recordQuickEvent(input: {
   playerId: string;
   type: QuickType;
   userId: string;
+  /**
+   * Goals only — what the operator chose in the goal pop-up: `null` = direct (no assist), an id =
+   * non direct, set up by that team-mate (the assist is recorded with the goal). Left out, a goal
+   * pairs with a loose assist tapped in the last two minutes, as the one-tap buttons always did.
+   */
+  assistPlayerId?: string | null;
 }): Promise<QuickEventResult> {
   const t = await getSafeT();
   return db.transaction(async (tx) => {
-    const { matchId, clubId, playerId, userId } = input;
+    const { matchId, clubId, playerId, userId, assistPlayerId } = input;
     let type: string = input.type;
     if (!(QUICK_TYPES as readonly string[]).includes(type)) throw new Error(t("Jenis kejadian tidak valid"));
 
@@ -99,8 +107,49 @@ export async function recordQuickEvent(input: {
     let relatedPlayerId: string | null = null;
     let linkedGoalId: string | null = null;
     let linkedAssistId: string | null = null;
+    /** Non-direct goal whose assister has no loose assist to pair with: a new assist event. */
+    let newAssist: { playerId: string } | null = null;
+    let assistName: string | null = null;
 
-    if (type === "assist") {
+    if (type === "goal" && assistPlayerId) {
+      // Non direct: the assister was picked in the goal pop-up.
+      if (assistPlayerId === playerId) throw new Error(t("Pencetak gol tidak dapat memberi assist untuk dirinya sendiri."));
+      const [assister] = await tx
+        .select({ fullName: players.fullName, clubId: matchLineups.clubId })
+        .from(matchLineups)
+        .innerJoin(players, eq(players.id, matchLineups.playerId))
+        .where(and(eq(matchLineups.matchId, matchId), eq(matchLineups.playerId, assistPlayerId)));
+      if (!assister || assister.clubId !== clubId) throw new Error(t("Pemberi assist harus pemain klub yang sama pada pertandingan ini."));
+      const sentOff = events.some(
+        (e) => e.playerId === assistPlayerId && (e.type === "red_card" || e.type === "second_yellow"),
+      );
+      if (sentOff) throw new Error(t("{name} sudah dikeluarkan dari lapangan", { name: assister.fullName }));
+      assertPlaying(assistPlayerId, lineups, events, minute, t);
+      assistName = assister.fullName;
+      relatedPlayerId = assistPlayerId;
+      // the assist may have been tapped just before the goal: use that one rather than count it twice
+      const since = new Date(Date.now() - 2 * 60_000);
+      const [loose] = await tx
+        .select({ id: matchEvents.id })
+        .from(matchEvents)
+        .where(
+          and(
+            eq(matchEvents.matchId, matchId),
+            eq(matchEvents.clubId, clubId),
+            eq(matchEvents.playerId, assistPlayerId),
+            eq(matchEvents.voided, false),
+            eq(matchEvents.type, "assist"),
+            isNull(matchEvents.relatedPlayerId),
+            gte(matchEvents.createdAt, since),
+          ),
+        )
+        .orderBy(desc(matchEvents.createdAt))
+        .limit(1);
+      if (loose) linkedAssistId = loose.id;
+      else newAssist = { playerId: assistPlayerId };
+    } else if (type === "goal" && assistPlayerId === null) {
+      // Direct: no assist, and no pairing with a loose one either.
+    } else if (type === "assist") {
       // An assist belongs to the club's latest goal that has none yet.
       const open = await tx
         .select({ id: matchEvents.id, playerId: matchEvents.playerId, minute: matchEvents.minute })
@@ -158,8 +207,22 @@ export async function recordQuickEvent(input: {
       playerId,
       relatedPlayerId,
       createdBy: userId,
+      ...(type === "goal" && assistPlayerId !== undefined ? { detail: { direct: assistPlayerId === null } } : {}),
     });
 
+    if (newAssist) {
+      // same minute as the goal: voiding / undoing the goal finds its assist by it
+      await tx.insert(matchEvents).values({
+        matchId,
+        type: "assist",
+        minute,
+        period: m.period === "second_half" ? "second_half" : "first_half",
+        clubId,
+        playerId: newAssist.playerId,
+        relatedPlayerId: playerId,
+        createdBy: userId,
+      });
+    }
     if (linkedGoalId) {
       // the goal remembers who set it up
       await tx.update(matchEvents).set({ relatedPlayerId: playerId }).where(eq(matchEvents.id, linkedGoalId));
@@ -176,7 +239,8 @@ export async function recordQuickEvent(input: {
       eventId,
       type,
       minute,
-      linked: !!(linkedGoalId || linkedAssistId),
+      linked: !!(linkedGoalId || linkedAssistId || newAssist),
+      assistName,
       playerName: pl.fullName,
       jerseyNumber: lineup.shirt ?? pl.jerseyNumber,
       tournamentId: m.tournamentId,
