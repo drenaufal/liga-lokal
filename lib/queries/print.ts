@@ -23,13 +23,31 @@ import type { TFunction } from "@/lib/i18n/translate";
 
 export type PrintI18n = { t: TFunction; fmt: Formatters };
 
-/** Turnamen the viewer may print for, newest first. */
-export async function getPrintCompetitions(scope: string[] | null) {
+/**
+ * Turnamen the viewer may print for, newest first. With an SSB scope (a coach) only the Turnamen
+ * in which one of their SSB takes part in at least one KU.
+ */
+export async function getPrintCompetitions(scope: string[] | null, clubScope: string[] | null = null) {
+  const withClub = clubScope
+    ? inArray(
+        competitions.id,
+        db
+          .selectDistinct({ id: tournaments.competitionId })
+          .from(tournamentTeams)
+          .innerJoin(tournaments, eq(tournaments.id, tournamentTeams.tournamentId))
+          .where(clubScopeFilter(tournamentTeams.clubId, clubScope)),
+      )
+    : undefined;
   return db
     .select({ id: competitions.id, name: competitions.name, season: competitions.season })
     .from(competitions)
-    .where(competitionScopeFilter(competitions.id, scope))
+    .where(and(competitionScopeFilter(competitions.id, scope), withClub))
     .orderBy(desc(competitions.createdAt));
+}
+
+/** A KU is finished — and its certificates may be printed — once it is completed (or archived). */
+export function kuFinished(status: string) {
+  return status === "completed" || status === "archived";
 }
 
 export type PrintTemplate = {
@@ -56,17 +74,25 @@ export async function getPrintTemplate(competitionId: string, kind: PrintKind): 
 }
 
 /** The KUs of a Turnamen, youngest category first. */
-export async function getPrintKus(competitionId: string) {
+export async function getPrintKus(competitionId: string, clubScope: string[] | null = null) {
+  // With an SSB scope (a coach): only the KUs one of their SSB plays in.
+  const withClub = clubScope
+    ? inArray(
+        tournaments.id,
+        db.select({ id: tournamentTeams.tournamentId }).from(tournamentTeams).where(clubScopeFilter(tournamentTeams.clubId, clubScope)),
+      )
+    : undefined;
   return db
     .select({
       id: tournaments.id,
       code: ageCategories.code,
+      status: tournaments.status,
       startDate: tournaments.startDate,
       endDate: tournaments.endDate,
     })
     .from(tournaments)
     .leftJoin(ageCategories, eq(ageCategories.id, tournaments.ageCategoryId))
-    .where(eq(tournaments.competitionId, competitionId))
+    .where(and(eq(tournaments.competitionId, competitionId), withClub))
     .orderBy(ascNullsLast(ageCategories.sortOrder));
 }
 

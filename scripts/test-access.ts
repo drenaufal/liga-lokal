@@ -107,7 +107,7 @@ ok(Object.keys(diffAgainstDefaults(forged)).length === 0, "access:manage in a su
 /* ── Menus ── */
 ok(navFor("super_admin").length === NAV.length + 1, "super_admin sees every menu including Pengaturan");
 ok(hrefs("viewer").join() === "command-center,registry,kompetisi,artikel,pemain,match-ops,player-intelligence", "viewer sees the read-only menus");
-ok(hrefs("coach").join() === "dsp,kompetisi,player-intelligence", "a coach has exactly three menus: DSP, Competition and Player Intelligence");
+ok(hrefs("coach").join() === "dsp,kompetisi,generate,player-intelligence", "a coach has exactly four menus: DSP, Competition, Player Intelligence and Generate (own SSB only)");
 ok(!can("coach", "dashboard:view") && !can("coach", "match:view") && !can("coach", "registry.player:view") && !can("coach", "scout:view"), "no dashboard, match operations, registry or AI Scout for a coach by default");
 ok(can("coach", "dsp:submit") && can("coach", "competition:view") && can("coach", "intelligence.radar:view") && !can("coach", "scope:all-clubs"), "a coach fills the DSP, reads competitions and player analytics, but only for their own SSB");
 ok(!hrefs("operator").includes("dsp") && hrefs("operator").includes("pengaturan"), "operator menu has Pengaturan but not DSP");
@@ -121,7 +121,7 @@ ok(allowedChildHrefs("registry", { role: "viewer", grants: onlyPlayers }).join()
 ok(homeHref({ role: "viewer", grants: [] }) === null, "a role with nothing has no home page");
 ok(homeHref({ role: "viewer", grants: onlyPlayers }) === "/registry/pemain", "without the dashboard, home page is the first allowed menu");
 ok(homeHref("admin") === "/command-center" && homeHref("coach") === "/dsp", "with the dashboard allowed, home page is the dashboard; a coach lands on the DSP");
-ok(moduleViewCaps("generate").join() === "generate.nametag:view,generate.certificate:view" && can("operator", "generate.nametag:template") && !can("viewer", "generate.nametag:view") && !can("coach", "generate.certificate:view"), "Generate has a menu each for name tags and certificates; operators manage templates, viewers and coaches do not see it");
+ok(moduleViewCaps("generate").join() === "generate.nametag:view,generate.certificate:view" && can("operator", "generate.nametag:template") && !can("viewer", "generate.nametag:view") && can("coach", "generate.certificate:view") && can("coach", "generate.nametag:view") && !can("coach", "generate.nametag:template") && !can("coach", "generate.certificate:template") && !can("coach", "scope:all-clubs"), "Generate has a menu each for name tags and certificates; operators manage templates; coaches print for their own SSB only; viewers do not see it");
 ok(moduleViewCaps("registry").length === 7 && moduleViewCaps("player-intelligence").length === 4, "module guards cover every tab");
 const lonelyAudit = navFor({ role: "operator", grants: ["audit:view"] });
 ok(lonelyAudit.length === 0, "audit without settings:view opens nothing (settings:view is required)");

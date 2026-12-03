@@ -1,9 +1,9 @@
-import { Radio, CheckCircle2, Circle } from "lucide-react";
+import { Radio, CheckCircle2, Circle, BarChart3 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { MATCH_STATUS, STAGE_LABEL } from "@/lib/status";
 import { matchWinnerSide, placeholderLabel } from "@/lib/fixtures";
 import { ClubCrest } from "./club-crest";
-import { MemberLink } from "./member-link";
+import { MatchLink } from "./match-link";
 import { isGuest } from "@/lib/auth/session";
 import { LiveCountdown } from "./match-countdown";
 import styles from "./match-row.module.css";
@@ -67,7 +67,7 @@ export async function MatchRow({ m, showMeta = true }: { m: MatchRowData; showMe
     ? t("{home}–{away} pen", { home: m.homePenalties, away: m.awayPenalties }) : null;
 
   return (
-    <MemberLink href={`/match-ops/${m.id}`} className={cn(styles.ticket, "group block min-w-0 transition-colors hover:brightness-[0.98] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand focus-visible:outline-none")}>
+    <MatchLink match={m} title={`${m.homeName ?? "TBD"} vs ${m.awayName ?? "TBD"}`} className={cn(styles.ticket, "group block min-w-0 transition-colors hover:brightness-[0.98] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand focus-visible:outline-none")}>
       {/* Wide cards: each club's badge, huge and faded, fills the flank beside its scorers. */}
       <div aria-hidden className="pointer-events-none absolute inset-0 -z-10 hidden @4xl:block">
         {m.homeClubId && <ClubCrest logoUrl={m.homeLogo} short={m.homeShort} size={380} className="absolute -left-24 top-1/2 -translate-y-1/2 opacity-[0.11]" />}
@@ -106,10 +106,12 @@ export async function MatchRow({ m, showMeta = true }: { m: MatchRowData; showMe
           </div>
         </div>}
       </div>
-      <div className="flex justify-end px-4 pb-3">
+      <div className="flex justify-end gap-2 px-4 pb-3">
+        {/* a visitor opens a finished match's statistics (MatchLink) */}
+        {!showDsp && done && <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-white/90 px-2.5 py-1 text-[9px] font-bold text-ink"><BarChart3 className="size-3" />{t("Lihat statistik")}</span>}
         <span className={cn("shrink-0 rounded-full px-2.5 py-1 text-[9px] font-bold", live ? "bg-white text-brand" : "bg-night text-white")}>{t.dyn(MATCH_STATUS[m.status]?.label ?? m.status)}</span>
       </div>
-    </MemberLink>
+    </MatchLink>
   );
 }
 

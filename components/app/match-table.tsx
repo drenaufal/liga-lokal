@@ -9,6 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import type { MatchGoal } from "@/lib/queries/match-goals";
 import { ClubCrest } from "./club-crest";
 import { LiveCountdown } from "./match-countdown";
+import { PublicMatchStats } from "./public-match-stats";
 import type { MatchRowData } from "./match-row";
 
 type Translate = Awaited<ReturnType<typeof getI18n>>["t"];
@@ -175,7 +176,14 @@ export async function MatchTable({
                 {showStage && <td className="hidden whitespace-nowrap px-2 py-2.5 text-[11px] leading-snug text-ink-secondary md:table-cell">{stage}</td>}
                 <td className="w-full px-2 py-2.5">
                   {guest ? (
-                    <div>{body}</div>
+                    // a visitor cannot open the console: a finished match shows its statistics instead
+                    m.status === "completed" ? (
+                      <PublicMatchStats matchId={m.id} label={`${homeName} vs ${awayName}`} className="block rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-brand">
+                        {body}
+                      </PublicMatchStats>
+                    ) : (
+                      <div>{body}</div>
+                    )
                   ) : (
                     <Link href={`/match-ops/${m.id}`} className="block rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-brand" title={`${homeName} vs ${awayName}`}>
                       {body}
