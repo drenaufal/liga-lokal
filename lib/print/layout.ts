@@ -223,10 +223,12 @@ export function fieldText(f: PrintTextField, record: Pick<PrintRecord, "values">
   return f.upper ? v.toLocaleUpperCase("id-ID") : v;
 }
 
-/** Age in whole years on `on` (WIB calendar dates, so no time-zone drift). */
-export function ageOn(dob: string | Date, on: Date) {
-  const day = (d: Date | string) => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jakarta" }).format(new Date(d));
-  const [by, bm, bd] = day(dob).split("-").map(Number);
+/** Age in whole years on `on` (WIB calendar dates, so no time-zone drift). Returns `null` for invalid dates. */
+export function ageOn(dob: string | Date, on: Date): number | null {
+  const dobDate = dob instanceof Date ? dob : new Date(dob);
+  if (Number.isNaN(dobDate.getTime()) || Number.isNaN(on.getTime())) return null;
+  const day = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jakarta" }).format(d);
+  const [by, bm, bd] = day(dobDate).split("-").map(Number);
   const [ty, tm, td] = day(on).split("-").map(Number);
   return ty - by - (tm < bm || (tm === bm && td < bd) ? 1 : 0);
 }
