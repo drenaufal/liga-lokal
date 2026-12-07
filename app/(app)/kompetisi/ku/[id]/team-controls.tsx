@@ -8,6 +8,7 @@ import { Select } from "@/components/ui/input";
 import { toast } from "@/components/ui/toaster";
 import { addTeam, removeTeam } from "./actions";
 import { useT } from "@/lib/i18n/client";
+import { formatClubName } from "@/lib/club-display";
 
 export type TeamOption = { id: string; name: string; short: string; players: number };
 
@@ -29,8 +30,8 @@ export function AddTeam({
     start(async () => {
       try {
         await addTeam(kuId, clubId);
-        const name = options.find((o) => o.id === clubId)?.name;
-        toast.success(t("Peserta ditambahkan"), name);
+        const opt = options.find((o) => o.id === clubId);
+        toast.success(t("Peserta ditambahkan"), opt ? formatClubName(opt.name, opt.short) : undefined);
         setClubId("");
       } catch (e) {
         toast.error(t("Gagal menambah peserta"), e instanceof Error ? e.message : undefined);
@@ -52,7 +53,7 @@ export function AddTeam({
         <option value="">{t("Pilih SSB untuk ditambahkan…")}</option>
         {options.map((o) => (
           <option key={o.id} value={o.id}>
-            {o.name}
+            {formatClubName(o.name, o.short)}
             {ageCode ? t(" — {n} pemain {code}", { n: o.players, code: ageCode }) : ""}
           </option>
         ))}
