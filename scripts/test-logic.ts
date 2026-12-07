@@ -30,6 +30,7 @@ import { resolveMatchSquads } from "@/lib/match-squad";
 import { makeVenueSchema } from "@/lib/venue";
 import { DEFAULT_WEIGHTS, WEIGHT_KEYS, computeScore, normalizeWeights, weightsFromInput } from "@/lib/scoring";
 import { coachClubIds, inClubScope } from "@/lib/club-scope";
+import { formatClubName } from "@/lib/club-display";
 import { isOpenApi, isOpenView } from "@/lib/auth/redirect";
 import { FRESH_EVENT_SECONDS, NOTABLE_EVENTS, eventAgeSeconds, isGoalEvent, isNotableEvent, minuteLabel } from "@/lib/live-feed";
 import { QUICK_TYPES, TEAM_COUNTER_TYPES, buildTeamCounts, possessionFromPasses } from "@/lib/quick-events";
@@ -482,6 +483,11 @@ ok(isGoalEvent("goal") && isGoalEvent("penalty_goal") && isGoalEvent("own_goal")
 ok(minuteLabel({ minute: 71, addedTime: 0 }) === "71′" && minuteLabel({ minute: 90, addedTime: 3 }) === "90+3′", "an event's minute reads 71′ or 90+3′");
 const clock = "2026-10-29T08:00:30.000Z";
 ok(eventAgeSeconds({ createdAt: "2026-10-29T08:00:00.000Z" }, clock) === 30 && eventAgeSeconds({ createdAt: "2026-10-29T07:58:00.000Z" }, clock) > FRESH_EVENT_SECONDS, "an event is fresh for 45 seconds by the server's clock; older ones (a tab left open) are not replayed");
+
+console.log("\n[club display]");
+ok(formatClubName("Macan Cilik Cijantung", "MCC11") === "Macan Cilik Cijantung (MCC11)", "formatClubName appends short code in parentheses");
+ok(formatClubName("Macan Cilik Cijantung", "  MCC12 ") === "Macan Cilik Cijantung (MCC12)", "formatClubName trims short code whitespace");
+ok(formatClubName("Macan Cilik Cijantung", null) === "Macan Cilik Cijantung" && formatClubName("Macan Cilik Cijantung", "  ") === "Macan Cilik Cijantung", "formatClubName omits empty or null short code");
 
 console.log(failures ? `\n${failures} CHECK(S) FAILED` : "\nAll checks passed");
 process.exit(failures ? 1 : 0);
