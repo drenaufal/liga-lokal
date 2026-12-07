@@ -2,6 +2,7 @@ import { cn } from "@/lib/utils";
 import { ClubCrest } from "./club-crest";
 import { MemberLink } from "./member-link";
 import { getT } from "@/lib/i18n/server";
+import { formatClubName } from "@/lib/club-display";
 
 export type StandingRowData = {
   clubId: string;
@@ -84,10 +85,13 @@ export async function StandingsTable({
                         <td className="px-2 py-2">
                           <MemberLink
                             href={`/registry/klub/${r.clubId}`}
+                            title={formatClubName(r.name, r.short)}
                             className="flex items-center gap-2 hover:text-brand"
                           >
                             <ClubCrest logoUrl={r.logo} short={r.short} size={28} />
-                            <span className="truncate font-medium text-ink">{r.name}</span>
+                            <span className="truncate font-medium text-ink">
+                              {formatClubName(r.name, r.short)}
+                            </span>
                           </MemberLink>
                         </td>
                         <Cell>{r.played}</Cell>

@@ -96,21 +96,28 @@ export async function getPrintKus(competitionId: string, clubScope: string[] | n
     .orderBy(ascNullsLast(ageCategories.sortOrder));
 }
 
-/** Every SSB that takes part in at least one KU of the Turnamen (within the viewer's SSB scope). */
-export async function getPrintClubs(competitionId: string, clubScope: string[] | null) {
+/** Every SSB that takes part in the Turnamen (or in one specific KU, within the viewer's SSB scope). */
+export async function getPrintClubs(competitionId: string, clubScope: string[] | null, tournamentId?: string) {
   return db
     .selectDistinct({ id: clubs.id, name: clubs.name, short: clubs.shortName })
     .from(tournamentTeams)
     .innerJoin(tournaments, eq(tournaments.id, tournamentTeams.tournamentId))
     .innerJoin(clubs, eq(clubs.id, tournamentTeams.clubId))
-    .where(and(eq(tournaments.competitionId, competitionId), clubScopeFilter(clubs.id, clubScope)))
+    .where(
+      and(
+        eq(tournaments.competitionId, competitionId),
+        tournamentId ? eq(tournamentTeams.tournamentId, tournamentId) : undefined,
+        clubScopeFilter(clubs.id, clubScope),
+      ),
+    )
     .orderBy(asc(clubs.name));
 }
 
 /** The day the Turnamen starts (its earliest KU), else today — the date ages are counted on. */
 function referenceDate(kus: { startDate: string | null }[]) {
   const starts = kus.map((k) => k.startDate).filter((d): d is string => !!d).sort();
-  return starts[0] ? new Date(`${starts[0]}T00:00:00+07:00`) : new Date();
+  const d = starts[0] ? new Date(`${starts[0]}T00:00:00+07:00`) : new Date();
+  return Number.isNaN(d.getTime()) ? new Date() : d;
 }
 
 const positionName = (pos: string | null, t: TFunction) => (pos && isPlayerPosition(pos) ? t.dyn(POSITION_NAME[pos]) : "");
@@ -127,55 +134,57 @@ async function playerDetails(ids: string[]): Promise<Map<string, PlayerRow>> {
 }
 
 /**
- * Name tags of one SSB in a Turnamen: its players in every KU it plays (the KU squad when one was
- * registered, else the SSB's players of that age category) and its coaches. Players first by
- * shirt number, then coaches.
+ * Name tags of one SSB in a selected KU of a Turnamen: its players in that KU (the KU squad
+ * when one was registered, else the SSB's players of that age category) and all coaches of
+ * that SSB. Players first by shirt number, then coaches.
  */
 export async function getNameTagRecords(
   competition: { id: string; name: string; season: string },
+  ku: { id: string; code: string | null; startDate: string | null },
   club: { id: string; name: string },
   { t, fmt }: PrintI18n,
 ): Promise<PrintRecord[]> {
-  const kus = await db
-    .select({ id: tournaments.id, code: ageCategories.code, startDate: tournaments.startDate })
-    .from(tournamentTeams)
-    .innerJoin(tournaments, eq(tournaments.id, tournamentTeams.tournamentId))
-    .leftJoin(ageCategories, eq(ageCategories.id, tournaments.ageCategoryId))
-    .where(and(eq(tournaments.competitionId, competition.id), eq(tournamentTeams.clubId, club.id)))
-    .orderBy(ascNullsLast(ageCategories.sortOrder));
-  const on = referenceDate(kus);
+  const on = referenceDate([ku]);
+  const [eligible, clubKus, coachRows] = await Promise.all([
+    getEligibleMatchPlayers(ku.id, [club.id]),
+    db
+      .select({ code: ageCategories.code })
+      .from(tournamentTeams)
+      .innerJoin(tournaments, eq(tournaments.id, tournamentTeams.tournamentId))
+      .leftJoin(ageCategories, eq(ageCategories.id, tournaments.ageCategoryId))
+      .where(and(eq(tournaments.competitionId, competition.id), eq(tournamentTeams.clubId, club.id)))
+      .orderBy(ascNullsLast(ageCategories.sortOrder)),
+    db
+      .select({ id: coaches.id, fullName: coaches.fullName, dob: coaches.dob, photoUrl: coaches.photoUrl, specialty: coaches.specialty })
+      .from(coaches)
+      .where(or(eq(coaches.clubId, club.id), eq(coaches.secondClubId, club.id)))
+      .orderBy(ascNullsLast(coaches.specialty), asc(coaches.fullName)),
+  ]);
 
-  // A player can appear in two KUs (playing up): one tag, both KUs listed.
-  const squad = new Map<string, { jersey: number | null; kus: string[] }>();
-  for (const ku of kus) {
-    for (const p of await getEligibleMatchPlayers(ku.id, [club.id])) {
-      const seen = squad.get(p.id);
-      if (seen) seen.kus.push(ku.code ?? "");
-      else squad.set(p.id, { jersey: p.jersey ?? null, kus: [ku.code ?? ""] });
-    }
-  }
-  const details = await playerDetails([...squad.keys()]);
-  const playerRecords: PrintRecord[] = [...squad.entries()]
-    .flatMap(([id, s]) => {
-      const p = details.get(id);
+  const details = await playerDetails(eligible.map((p) => p.id));
+  const kuLabel = ku.code ?? "";
+  const playerRecords: PrintRecord[] = eligible
+    .flatMap((ep) => {
+      const p = details.get(ep.id);
       if (!p) return [];
-      const ku = s.kus.filter(Boolean).join(", ");
+      const jersey = ep.jersey ?? null;
+      const playerAge = p.dob ? ageOn(p.dob, on) : null;
       return [{
-        id,
+        id: ep.id,
         kind: "player" as const,
         label: p.fullName,
-        detail: [ku, positionName(p.position, t)].filter(Boolean).join(" · "),
+        detail: [kuLabel, positionName(p.position, t)].filter(Boolean).join(" · "),
         photoUrl: p.photoUrl,
-        sort: s.jersey ?? 999,
+        sort: jersey ?? 999,
         values: {
           name: p.fullName,
-          dob: fmt.date(p.dob, { dateStyle: "long" }),
-          age: t("{n} tahun", { n: ageOn(p.dob, on) }),
+          dob: p.dob ? fmt.date(p.dob, { dateStyle: "long" }) : "",
+          age: playerAge !== null ? t("{n} tahun", { n: playerAge }) : "",
           club: club.name,
           nisn: p.nisn,
           role: t("Pemain::peran"),
-          ku,
-          number: s.jersey != null ? String(s.jersey) : "",
+          ku: kuLabel,
+          number: jersey != null ? String(jersey) : "",
           position: positionName(p.position, t),
           competition: competition.name,
           season: competition.season,
@@ -185,14 +194,10 @@ export async function getNameTagRecords(
     .sort((a, b) => a.sort - b.sort || a.label.localeCompare(b.label))
     .map(({ sort: _sort, ...r }) => r);
 
-  const coachRows = await db
-    .select({ id: coaches.id, fullName: coaches.fullName, dob: coaches.dob, photoUrl: coaches.photoUrl, specialty: coaches.specialty })
-    .from(coaches)
-    .where(or(eq(coaches.clubId, club.id), eq(coaches.secondClubId, club.id)))
-    .orderBy(ascNullsLast(coaches.specialty), asc(coaches.fullName));
-  const allKus = kus.map((k) => k.code).filter(Boolean).join(", ");
+  const allKus = clubKus.map((k) => k.code).filter(Boolean).join(", ");
   const coachRecords: PrintRecord[] = coachRows.map((c) => {
     const role = c.specialty ? t.dyn(c.specialty) : t("Pelatih::peran");
+    const coachAge = c.dob ? ageOn(c.dob, on) : null;
     return {
       id: c.id,
       kind: "coach",
@@ -202,7 +207,7 @@ export async function getNameTagRecords(
       values: {
         name: c.fullName,
         dob: c.dob ? fmt.date(c.dob, { dateStyle: "long" }) : "",
-        age: c.dob ? t("{n} tahun", { n: ageOn(c.dob, on) }) : "",
+        age: coachAge !== null ? t("{n} tahun", { n: coachAge }) : "",
         club: club.name,
         nisn: "",
         role,

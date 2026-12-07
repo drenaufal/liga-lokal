@@ -3,7 +3,7 @@ import { getClubScope, getCompetitionScope, requireCapability } from "@/lib/auth
 import { can } from "@/lib/auth/rbac";
 import { PageHeader } from "@/components/app/page-header";
 import { getI18n } from "@/lib/i18n/server";
-import { getNameTagRecords, getPrintClubs, getPrintCompetitions, getPrintTemplate } from "@/lib/queries/print";
+import { getNameTagRecords, getPrintClubs, getPrintCompetitions, getPrintKus, getPrintTemplate } from "@/lib/queries/print";
 import { printFileName } from "@/lib/print/layout";
 import { GeneratePicker } from "../picker";
 import { TemplatePanel } from "../template-panel";
@@ -16,20 +16,22 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 export const dynamic = "force-dynamic";
 
-/** Generate → Name Tag: Turnamen → SSB → its players and coaches → one PDF. */
-export default async function NameTagPage({ searchParams }: { searchParams: Promise<{ turnamen?: string; klub?: string }> }) {
+/** Generate → Name Tag: Turnamen → KU → SSB → its players in that KU and coaches → one PDF. */
+export default async function NameTagPage({ searchParams }: { searchParams: Promise<{ turnamen?: string; ku?: string; klub?: string }> }) {
   const { t, fmt } = await getI18n();
   const user = await requireCapability("generate.nametag:view");
-  const { turnamen, klub } = await searchParams;
+  const { turnamen, ku: kuId, klub } = await searchParams;
   const [competitionScope, clubScope] = await Promise.all([getCompetitionScope(), getClubScope()]);
   const competitions = await getPrintCompetitions(competitionScope, clubScope);
   const competition = competitions.find((c) => c.id === turnamen) ?? null;
-  const [template, clubs] = competition
-    ? await Promise.all([getPrintTemplate(competition.id, "name_tag"), getPrintClubs(competition.id, clubScope)])
+  const [template, kus] = competition
+    ? await Promise.all([getPrintTemplate(competition.id, "name_tag"), getPrintKus(competition.id, clubScope)])
     : [null, []];
-  // A coach usually has one SSB in the Turnamen: no need to pick it.
+  const ku = kus.find((k) => k.id === kuId) ?? null;
+  const clubs = competition && ku ? await getPrintClubs(competition.id, clubScope, ku.id) : [];
+  // A coach usually has one SSB in the KU: no need to pick it.
   const club = clubs.find((c) => c.id === klub) ?? (!klub && clubScope && clubs.length === 1 ? clubs[0] : null);
-  const records = competition && club ? await getNameTagRecords(competition, club, { t, fmt }) : [];
+  const records = competition && ku && club ? await getNameTagRecords(competition, ku, club, { t, fmt }) : [];
   const players = records.filter((r) => r.kind === "player").length;
 
   return (
@@ -49,11 +51,19 @@ export default async function NameTagPage({ searchParams }: { searchParams: Prom
               options: competitions.map((c) => ({ value: c.id, label: `${c.name} · ${c.season}` })),
             },
             {
+              param: "ku",
+              label: "KU",
+              value: ku?.id ?? "",
+              placeholder: kus.length ? t("Pilih KU…") : t("Belum ada KU"),
+              disabledText: t("Pilih turnamen dahulu"),
+              options: kus.map((k) => ({ value: k.id, label: k.code ?? "KU" })),
+            },
+            {
               param: "klub",
               label: t("SSB"),
               value: club?.id ?? "",
               placeholder: clubs.length ? t("Pilih SSB…") : t("Belum ada SSB peserta"),
-              disabledText: t("Pilih turnamen dahulu"),
+              disabledText: t("Pilih KU dahulu"),
               options: clubs.map((c) => ({ value: c.id, label: c.name })),
             },
           ]}
@@ -69,15 +79,15 @@ export default async function NameTagPage({ searchParams }: { searchParams: Prom
           />
         )}
 
-        {competition && club && (
+        {competition && ku && club && (
           <ExportList
-            key={club.id}
+            key={`${ku.id}:${club.id}`}
             groups
-            title={t("Pemain & pelatih · {club}", { club: club.name })}
+            title={t("Pemain & pelatih · {club} · {ku}", { club: club.name, ku: ku.code ?? "KU" })}
             description={t("{players} pemain dan {coaches} pelatih. Satu halaman per orang.", { players, coaches: records.length - players })}
             records={records}
             template={template && { imageUrl: template.imageUrl, width: template.width, height: template.height, layout: template.layout }}
-            fileName={printFileName("name-tag", club.short || club.name, competition.name)}
+            fileName={printFileName("name-tag", club.short || club.name, competition.name, ku.code)}
             emptyText={t("SSB ini belum memiliki pemain terdaftar di KU turnamen ini maupun pelatih.")}
           />
         )}

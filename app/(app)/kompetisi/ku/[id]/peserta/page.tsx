@@ -8,6 +8,7 @@ import { MemberLink } from "@/components/app/member-link";
 import { StatusBadge } from "@/components/app/status-badge";
 import { AddTeam, RemoveTeamButton } from "../team-controls";
 import { getI18n } from "@/lib/i18n/server";
+import { formatClubName } from "@/lib/club-display";
 
 export const dynamic = "force-dynamic";
 
@@ -80,13 +81,15 @@ export default async function ParticipantsPage({
                   <MemberLink href={`/registry/klub/${x.clubId}`} className="flex min-w-0 flex-1 items-center gap-3 p-3">
                     <ClubCrest logoUrl={x.logo} short={x.short} size={48} />
                     <div className="min-w-0 flex-1">
-                      <p className="truncate text-sm font-medium text-ink">{x.name}</p>
+                      <p className="truncate text-sm font-medium text-ink" title={formatClubName(x.name, x.short)}>
+                        {formatClubName(x.name, x.short)}
+                      </p>
                       <p className="text-[11px] text-ink-muted">{t("Unggulan {n}", { n: x.seed ?? "—" })}</p>
                     </div>
                     <StatusBadge kind="registration" value={x.regStatus} />
                   </MemberLink>
                   {canManage && (
-                    <RemoveTeamButton kuId={id} clubId={x.clubId} name={x.name} matchCount={matchCount(x.clubId)} />
+                    <RemoveTeamButton kuId={id} clubId={x.clubId} name={formatClubName(x.name, x.short)} matchCount={matchCount(x.clubId)} />
                   )}
                 </div>
               ))}

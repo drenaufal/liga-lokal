@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Field, Input, Select } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { useT } from "@/lib/i18n/client";
+import { formatClubName } from "@/lib/club-display";
 
 type Age = { id: string; code: string; label: string };
 
@@ -195,7 +196,7 @@ export function KuForm({
                 >
                   {on && <Check className="size-3" />}
                 </span>
-                <span className="min-w-0 flex-1 truncate">{c.name}</span>
+                <span className="min-w-0 flex-1 truncate">{formatClubName(c.name, c.short)}</span>
                 {age && (
                   <span
                     className={cn("shrink-0 text-[10px] tabular-nums", n === 0 ? "text-warn" : "text-ink-muted")}

@@ -6,6 +6,7 @@ import { inCompetitionScope } from "@/lib/competition-scope";
 import { can } from "@/lib/auth/rbac";
 import { isUuid } from "@/lib/media";
 import { getTournamentBase, getTournamentStandings } from "@/lib/queries/competition";
+import { formatClubName } from "@/lib/club-display";
 import { getT } from "@/lib/i18n/server";
 
 export const dynamic = "force-dynamic";
@@ -32,7 +33,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
     ...rows.map((r) => [
       ...(grouped ? [r.group === "-" ? "" : r.group] : []),
       r.rank,
-      r.name,
+      formatClubName(r.name, r.short),
       r.played,
       r.won,
       r.drawn,
@@ -44,7 +45,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
       r.form.slice(-5).join(" "),
     ]),
   ];
-  const widths = [...(grouped ? [8] : []), 11, 34, 8, 9, 8, 8, 11, 15, 12, 8, 14];
+  const widths = [...(grouped ? [8] : []), 11, 42, 8, 9, 8, 8, 11, 15, 12, 8, 14];
   const buffer = await writeXlsxFile(data, {
     sheet: t("Klasemen"),
     columns: widths.map((width) => ({ width })),
