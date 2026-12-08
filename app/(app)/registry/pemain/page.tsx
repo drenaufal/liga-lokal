@@ -126,6 +126,9 @@ export default async function PlayersPage({
                     <SortHeader field="club">{t("Klub")}</SortHeader>
                   </TH>
                   <TH>{t("Posisi")}</TH>
+                  <TH className="text-right">
+                    <SortHeader field="jersey">{t("No. punggung")}</SortHeader>
+                  </TH>
                   <TH>{t("Kaki")}</TH>
                   <TH>
                     <SortHeader field="age">{t("KU::bidang")}</SortHeader>
@@ -182,6 +185,11 @@ export default async function PlayersPage({
                     </TD>
                     <TD>
                       <StatusBadge kind="position" value={p.position} />
+                    </TD>
+                    <TD className="text-right font-mono text-xs tabular-nums">
+                      {p.jerseyNumber != null ? `#${p.jerseyNumber}` : (
+                        <span className="text-ink-muted">—</span>
+                      )}
                     </TD>
                     <TD>
                       <FootPreference foot={p.foot} size={16} />

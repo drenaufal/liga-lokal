@@ -109,6 +109,13 @@ export async function listPlayers(params: PlayerListParams, scope: string[] | nu
             : players.fullName;
   const dir = params.dir === "desc" ? desc : asc;
 
+  const orderExpr =
+    params.sort === "jersey"
+      ? params.dir === "desc"
+        ? desc(players.jerseyNumber)
+        : ascNullsLast(players.jerseyNumber)
+      : dir(sortCol);
+
   const [rows, totalRes, filterData] = await Promise.all([
     db
       .select({
@@ -135,7 +142,7 @@ export async function listPlayers(params: PlayerListParams, scope: string[] | nu
       .leftJoin(sc, eq(sc.id, players.secondClubId))
       .leftJoin(ageCategories, eq(ageCategories.id, players.ageCategoryId))
       .where(where)
-      .orderBy(dir(sortCol))
+      .orderBy(orderExpr, asc(players.fullName))
       .limit(PAGE_SIZE)
       .offset((page - 1) * PAGE_SIZE),
     db.select({ n: count() }).from(players).where(where),
@@ -671,6 +678,7 @@ export async function listCoaches(params: {
       specialty: coaches.specialty,
       licenseLevel: coaches.licenseLevel,
       licenseNumber: coaches.licenseNumber,
+      cemail: coaches.email,
       hasLicenseDoc: sql<number>`(${coaches.licenseDocUrl} is not null)`,
       hasKtp: sql<number>`(${coaches.ktpUrl} is not null)`,
       clubId: clubs.id,
