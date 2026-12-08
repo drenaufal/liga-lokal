@@ -103,6 +103,7 @@ export default async function CoachesPage({
               <TR className="hover:bg-transparent">
                 <TH className="w-10"></TH>
                 <TH>{t("Nama")}</TH>
+                <TH>{t("Email")}</TH>
                 <TH>{t("SSB::tunggal")}</TH>
                 <TH>{t("Lisensi")}</TH>
                 <TH>{t("No. Lisensi")}</TH>
@@ -123,6 +124,7 @@ export default async function CoachesPage({
                       <span className="ml-1.5 text-[11px] text-ink-muted">{t.dyn(r.specialty)}</span>
                     )}
                   </TD>
+                  <TD className="whitespace-nowrap font-mono text-xs text-ink-muted">{r.cemail ?? "—"}</TD>
                   <TD>
                     {r.clubId ? (
                       <div className="space-y-1">
