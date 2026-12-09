@@ -312,4 +312,11 @@ export const match = {
   "Dihitung dari jumlah passing: passing klub ÷ passing kedua klub × 100%.": "Based on passes: a club's passes ÷ both clubs' passes × 100%.",
   "Muncul setelah passing dicatat.": "Shown once passes are recorded.",
   "Turnamen ini tidak ditugaskan kepada Anda.": "This tournament is not assigned to you.",
+  "Hasil pertandingan sudah dikonfirmasi; data pemain tidak dapat ditarik ulang.": "The match result is already confirmed; player data can no longer be pulled again.",
+  "Data pemain ditarik ulang": "Player data pulled again",
+  "Semua data pemain sudah terbaru.": "All player data is already up to date.",
+  "{updated} diperbarui · {added} ditambahkan · {removed} dikeluarkan": "{updated} updated · {added} added · {removed} removed",
+  "Gagal menarik data pemain": "Could not pull player data",
+  "Ambil ulang nomor punggung dan daftar pemain dari master pemain": "Fetch shirt numbers and the player list again from the player registry",
+  "Tarik ulang data pemain": "Pull player data again",
 } as const;

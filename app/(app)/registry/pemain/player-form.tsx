@@ -67,8 +67,8 @@ export function PlayerForm({
   };
 
   const [dob, setDob] = React.useState(val("dob"));
-  const ageRef = React.useRef<HTMLSelectElement>(null);
-  const birthYear = dob ? Number(dob.slice(0, 4)) : null;
+  const [ageId, setAgeId] = React.useState(val("ageCategoryId"));
+  const birthYear = yearOf(dob);
   // A category only has an upper age limit, so a young player fits several; the
   // suggestion is the tightest one (the youngest category he still qualifies for).
   const bestFit = (year: number) =>
@@ -76,12 +76,16 @@ export function PlayerForm({
       .filter((a) => a.birthYearFrom != null && year >= a.birthYearFrom)
       .sort((a, b) => (b.birthYearFrom ?? 0) - (a.birthYearFrom ?? 0))[0];
   const suggested = birthYear ? bestFit(birthYear) : undefined;
+  const selected = ageCategories.find((a) => a.id === ageId);
+  const tooYoung = !!(selected && birthYear && !fitsCategory(selected, birthYear));
 
   const onDob = (value: string) => {
     setDob(value);
-    // Fill the category automatically only while it is still unset.
-    const match = bestFit(Number(value.slice(0, 4)));
-    if (match && ageRef.current && !ageRef.current.value) ageRef.current.value = match.id;
+    const year = yearOf(value);
+    if (!year) return;
+    // Fill the category while it is unset, and replace one the player is now too old for.
+    const current = ageCategories.find((a) => a.id === ageId);
+    if (!current || !fitsCategory(current, year)) setAgeId(bestFit(year)?.id ?? "");
   };
 
   /* NISN — required and unique; checked against the registry while typing. */
@@ -232,23 +236,33 @@ export function PlayerForm({
         </Field>
         <Field
           label={t("Kategori usia")}
-          error={fe.ageCategoryId}
+          error={
+            fe.ageCategoryId ??
+            (tooYoung
+              ? t("{code} hanya untuk kelahiran {from} ke atas — pilih kategori lain.", { code: selected!.code, from: selected!.birthYearFrom! })
+              : undefined)
+          }
           className="sm:col-span-2"
           hint={
             suggested
-              ? t("Sesuai tahun lahir {year}: {code}", { year: birthYear!, code: suggested.code })
+              ? t("Sesuai tahun lahir {year}: {code}. Kategori yang lebih muda tidak dapat dipilih.", { year: birthYear!, code: suggested.code })
               : birthYear
                 ? t("Belum ada kategori untuk kelahiran {year}", { year: birthYear })
                 : undefined
           }
         >
-          <Select ref={ageRef} name="ageCategoryId" defaultValue={val("ageCategoryId")}>
+          <Select name="ageCategoryId" value={ageId} onChange={(e) => setAgeId(e.target.value)} aria-invalid={tooYoung}>
             <option value="">{t("Belum ditentukan")}</option>
-            {ageCategories.map((a) => (
-              <option key={a.id} value={a.id}>
-                {a.code}
-              </option>
-            ))}
+            {ageCategories.map((a) => {
+              const blocked = !!birthYear && !fitsCategory(a, birthYear);
+              return (
+                // A saved category stays selectable so the form still submits it; the server refuses it.
+                <option key={a.id} value={a.id} disabled={blocked && a.id !== ageId}>
+                  {a.code}
+                  {blocked ? ` — ${t("terlalu muda")}` : ""}
+                </option>
+              );
+            })}
           </Select>
         </Field>
       </Section>
@@ -303,6 +317,11 @@ export function PlayerForm({
     </form>
   );
 }
+
+const yearOf = (dob: string) => (/^\d{4}-/.test(dob) ? Number(dob.slice(0, 4)) : null);
+
+/** A player may play in his own category or any older one, never in a younger one. */
+const fitsCategory = (a: AgeOption, birthYear: number) => a.birthYearFrom == null || birthYear >= a.birthYearFrom;
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (

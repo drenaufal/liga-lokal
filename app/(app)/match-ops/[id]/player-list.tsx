@@ -107,6 +107,7 @@ export function PlayerList({
   canRecord,
   canQuick,
   hint,
+  headerAction,
 }: {
   matchId: string;
   clock: MatchClock;
@@ -121,6 +122,8 @@ export function PlayerList({
   canQuick: boolean;
   /** Shown instead of the usage hint when recording is unavailable. */
   hint?: string;
+  /** Extra control in the card header (e.g. pulling the players again). */
+  headerAction?: React.ReactNode;
 }) {
   const t = useT();
   // undefined = closed · null = team-level event · object = a specific player
@@ -261,10 +264,15 @@ export function PlayerList({
                 : hint}
           </CardDescription>
         </div>
-        {canRecord && (
-          <Button size="sm" variant="outline" onClick={() => { setInitialType(undefined); setTarget(null); }}>
-            <Flag className="size-3.5" /> {t("Kejadian Tim")}
-          </Button>
+        {(canRecord || headerAction) && (
+          <div className="flex flex-wrap items-center gap-2">
+            {headerAction}
+            {canRecord && (
+              <Button size="sm" variant="outline" onClick={() => { setInitialType(undefined); setTarget(null); }}>
+                <Flag className="size-3.5" /> {t("Kejadian Tim")}
+              </Button>
+            )}
+          </div>
         )}
       </CardHeader>
 

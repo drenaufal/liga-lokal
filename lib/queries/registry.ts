@@ -883,3 +883,30 @@ export async function listAgeCategories() {
 export async function getAgeCategory(id: string) {
   return (await db.query.ageCategories.findFirst({ where: eq(ageCategories.id, id) })) ?? null;
 }
+
+/** What goes with a player when he is deleted, and whether a match in play blocks it. */
+export async function getPlayerDeleteImpact(id: string) {
+  const [[lineups], [events], [squads], [badgeRows], [live]] = await Promise.all([
+    db.select({ n: count() }).from(matchLineups).where(eq(matchLineups.playerId, id)),
+    db
+      .select({ n: count() })
+      .from(matchEvents)
+      .where(and(eq(matchEvents.voided, false), or(eq(matchEvents.playerId, id), eq(matchEvents.relatedPlayerId, id)))),
+    db.select({ n: count() }).from(tournamentSquad).where(eq(tournamentSquad.playerId, id)),
+    db.select({ n: count() }).from(playerBadges).where(eq(playerBadges.playerId, id)),
+    db
+      .select({ n: count() })
+      .from(matchLineups)
+      .innerJoin(matches, eq(matches.id, matchLineups.matchId))
+      .where(and(eq(matchLineups.playerId, id), inArray(matches.status, ["live", "halftime"]))),
+  ]);
+  return {
+    matches: Number(lineups?.n ?? 0),
+    events: Number(events?.n ?? 0),
+    squads: Number(squads?.n ?? 0),
+    badges: Number(badgeRows?.n ?? 0),
+    live: Number(live?.n ?? 0),
+  };
+}
+
+export type PlayerDeleteImpact = Awaited<ReturnType<typeof getPlayerDeleteImpact>>;
