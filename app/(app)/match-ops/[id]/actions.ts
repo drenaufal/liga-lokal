@@ -15,7 +15,7 @@ import {
   standings,
   tournamentTeams,
 } from "@/lib/db/schema";
-import { actionUser } from "@/lib/auth/session";
+import { actionUser, actionUserAny } from "@/lib/auth/session";
 import { assertMatchAccess } from "@/lib/competition-access";
 import { can } from "@/lib/auth/rbac";
 import { auditText, recordAudit } from "@/lib/audit";
@@ -90,6 +90,82 @@ export async function saveMatchSquad(matchId: string, playerIds: string[], start
   });
   await recordAudit({ actorId: user.id, actorName: user.name, actorRole: user.role, action: "match.squad", entityType: "match", entityId: matchId, summary: auditText("Pemain pertandingan dipilih: {n} pemain", { n: ids.length }) });
   rev(matchId, m.tournamentId);
+}
+
+/**
+ * "Tarik ulang data pemain": brings the match's saved team sheet up to date with the registry.
+ * Shirt numbers are taken again from the player / KU squad; players who became eligible
+ * afterwards join as cadangan (not for a side whose coach submitted a DSP — that list is
+ * the coach's choice); cadangan who are no longer eligible and took no part are taken off.
+ * Starters are never changed. Refused once the result is confirmed.
+ */
+export async function refreshMatchPlayers(matchId: string) {
+  const t = await getT();
+  const user = await actionUserAny(["match:squad", "match:operate"]);
+  await assertMatchAccess(matchId);
+  const m = await loadMatch(matchId);
+  const clubIds = [m.homeClubId, m.awayClubId].filter(Boolean) as string[];
+
+  const result = await db.transaction(async (tx) => {
+    const [locked] = await tx.select().from(matches).where(eq(matches.id, matchId)).for("update");
+    if (!locked) throw new Error(t("Pertandingan tidak ditemukan"));
+    if (locked.resultStatus === "confirmed" || locked.resultStatus === "amended")
+      throw new Error(t("Hasil pertandingan sudah dikonfirmasi; data pemain tidak dapat ditarik ulang."));
+
+    const eligible = await getEligibleMatchPlayers(m.tournamentId, clubIds, tx);
+    const lineup = await tx.select().from(matchLineups).where(eq(matchLineups.matchId, matchId));
+    const dsp = await tx.select({ clubId: matchDspSubmissions.clubId }).from(matchDspSubmissions).where(eq(matchDspSubmissions.matchId, matchId));
+    // anyone named in an event of this match (even a voided one) stays on the sheet
+    const involved = new Set(
+      (await tx.select({ a: matchEvents.playerId, b: matchEvents.relatedPlayerId }).from(matchEvents).where(eq(matchEvents.matchId, matchId)))
+        .flatMap((e) => [e.a, e.b])
+        .filter((id): id is string => !!id),
+    );
+    const eligibleFor = (playerId: string, clubId: string) => eligible.find((p) => p.id === playerId && p.clubId === clubId);
+
+    let updated = 0;
+    const removedIds = new Set<string>();
+    for (const l of lineup) {
+      const p = eligibleFor(l.playerId, l.clubId);
+      if (p) {
+        if ((p.jersey ?? null) !== (l.shirtNumber ?? null)) {
+          await tx.update(matchLineups).set({ shirtNumber: p.jersey ?? null }).where(eq(matchLineups.id, l.id));
+          updated++;
+        }
+      } else if (l.role === "substitute" && l.subInMinute == null && !involved.has(l.playerId)) {
+        await tx.delete(matchLineups).where(eq(matchLineups.id, l.id));
+        removedIds.add(l.playerId);
+      }
+    }
+
+    // a side gets new cadangan only once its squad has been picked, and not when its coach chose the list (DSP)
+    const open = clubIds.filter((c) => lineup.some((l) => l.clubId === c) && !dsp.some((d) => d.clubId === c));
+    // a player eligible for both sides (second club) joins only once — the first side found
+    const seen = new Set(lineup.map((l) => l.playerId).filter((id) => !removedIds.has(id)));
+    const additions: typeof eligible = [];
+    for (const p of eligible) {
+      if (!open.includes(p.clubId) || seen.has(p.id)) continue;
+      seen.add(p.id);
+      additions.push(p);
+    }
+    if (additions.length)
+      await tx.insert(matchLineups).values(
+        additions.map((p) => ({ matchId, clubId: p.clubId, playerId: p.id, shirtNumber: p.jersey, role: "substitute" as const, slot: p.position === "GK" ? "GK" : null })),
+      );
+    return { updated, added: additions.length, removed: removedIds.size };
+  });
+
+  await recordAudit({
+    actorId: user.id,
+    actorName: user.name,
+    actorRole: user.role,
+    action: "match.squad",
+    entityType: "match",
+    entityId: matchId,
+    summary: auditText("Data pemain pertandingan ditarik ulang: {updated} diperbarui, {added} ditambahkan, {removed} dikeluarkan", result),
+  });
+  rev(matchId, m.tournamentId);
+  return result;
 }
 
 async function loadMatch(id: string) {

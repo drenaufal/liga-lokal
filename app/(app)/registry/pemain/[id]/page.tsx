@@ -14,7 +14,7 @@ import {
   Hash,
   ChevronRight,
 } from "lucide-react";
-import { getPlayerProfile } from "@/lib/queries/registry";
+import { getPlayerDeleteImpact, getPlayerProfile } from "@/lib/queries/registry";
 import { requireCapability, getClubScope } from "@/lib/auth/session";
 import { can } from "@/lib/auth/rbac";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
@@ -36,6 +36,7 @@ import { PLAYER_DOCUMENTS, documentCompleteness } from "@/lib/player-documents";
 import { LINE_LABEL, positionLine } from "@/lib/positions";
 import { cn, ageFromDob } from "@/lib/utils";
 import { VerificationControl } from "./verification-control";
+import { DeletePlayer } from "./delete-player";
 import { inClubScope } from "@/lib/club-scope";
 import { getI18n } from "@/lib/i18n/server";
 
@@ -72,9 +73,11 @@ export default async function PlayerProfilePage({
   const canVerify = can(user, "registry.player:verify");
   const canWrite = can(user, "registry.player:edit");
   const canDocs = can(user, "registry:documents");
-  const docMeta = canDocs
-    ? await getMediaMetas(PLAYER_DOCUMENTS.map((d) => player[d.key]))
-    : [];
+  const canDelete = can(user, "registry.player:delete");
+  const [docMeta, deleteImpact] = await Promise.all([
+    canDocs ? getMediaMetas(PLAYER_DOCUMENTS.map((d) => player[d.key])) : [],
+    canDelete ? getPlayerDeleteImpact(player.id) : null,
+  ]);
   const dobAge = player.dob ? ageFromDob(player.dob) : null;
 
   const chip = clubChips.find((c) => c.id === selectedClub) ?? null;
@@ -129,10 +132,15 @@ export default async function PlayerProfilePage({
                 <span className="text-sm text-ink-muted">&ldquo;{player.nickname}&rdquo;</span>
               )}
               <StatusBadge kind="verification" value={player.verificationStatus} dot />
-              {canWrite && (
-                <Button variant="outline" size="sm" href={`/registry/pemain/${player.id}/edit`} className="ml-auto">
-                  <Pencil className="size-3.5" /> {t("Ubah data")}
-                </Button>
+              {(canWrite || deleteImpact) && (
+                <div className="ml-auto flex items-center gap-1.5">
+                  {deleteImpact && <DeletePlayer playerId={player.id} name={player.fullName} impact={deleteImpact} />}
+                  {canWrite && (
+                    <Button variant="outline" size="sm" href={`/registry/pemain/${player.id}/edit`}>
+                      <Pencil className="size-3.5" /> {t("Ubah data")}
+                    </Button>
+                  )}
+                </div>
               )}
             </div>
             <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-ink-secondary">

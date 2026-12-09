@@ -140,4 +140,6 @@ export const audit = {
   "{event} (tim), menit {n}": "{event} (team), minute {n}",
   "Akun operator dibuat: {name} ({n} turnamen)": "Operator account created: {name} ({n} {n|tournament|tournaments})",
   "Akun operator diperbarui: {name} ({n} turnamen)": "Operator account updated: {name} ({n} {n|tournament|tournaments})",
+  "Pemain {name} ({regNo}) dihapus": "Player {name} ({regNo}) deleted",
+  "Data pemain pertandingan ditarik ulang: {updated} diperbarui, {added} ditambahkan, {removed} dikeluarkan": "Match player data pulled again: {updated} updated, {added} added, {removed} removed",
 } as const;

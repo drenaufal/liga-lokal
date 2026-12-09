@@ -187,4 +187,6 @@ export const rbac = {
   "Cakupan Turnamen": "Tournament Scope",
   "Melihat semua turnamen": "See every tournament",
   "Tanpa izin ini, akun hanya melihat turnamen yang ditugaskan kepadanya (Master Data → Operator): daftar turnamen, KU, jadwal, dan pertandingannya.": "Without this permission the account only sees the tournaments assigned to it (Master Data → Operator): the tournament list, age groups, schedules and matches.",
+  "Menghapus pemain": "Delete players",
+  "Tombol Hapus pada profil pemain: menghapus pemain beserta statistik, riwayat, dan dokumennya.": "Delete button on the player profile: removes the player with their statistics, history and documents.",
 } as const;

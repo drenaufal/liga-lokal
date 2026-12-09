@@ -5,16 +5,18 @@ import { redirect } from "next/navigation";
 import { and, eq, ne } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/lib/db";
-import { players, playerStats } from "@/lib/db/schema";
-import { actionUser, actionUserAny } from "@/lib/auth/session";
+import { ageCategories, players, playerStats } from "@/lib/db/schema";
+import { actionUser, actionUserAny, getClubScope } from "@/lib/auth/session";
 import { auditText, changedSuffix, recordAudit } from "@/lib/audit";
 import { documentUrlField, imageUrlField } from "@/lib/media";
-import { releaseReplaced } from "@/lib/media-store";
+import { releaseMedia, releaseReplaced } from "@/lib/media-store";
 import { optionalInt, formError, type FormState } from "@/lib/form";
 import { insertReturning } from "@/lib/db/returning";
 import { PLAYER_POSITIONS } from "@/lib/positions";
 import { duplicateKeyOf, nextRegistrationNumbers } from "@/lib/registration";
 import { DOCUMENT_KEYS } from "@/lib/player-documents";
+import { getPlayerDeleteImpact } from "@/lib/queries/registry";
+import { inClubScope } from "@/lib/club-scope";
 import type { TFunction } from "@/lib/i18n/translate";
 import { getT } from "@/lib/i18n/server";
 
@@ -133,6 +135,20 @@ async function nisnTaken(t: TFunction, nisn: string | null, exceptId?: string) {
   return hit ? t("NISN sudah terdaftar atas nama {name} ({reg})", { name: hit.fullName, reg: hit.registrationNo }) : null;
 }
 
+/** A player may be placed in his own age category or an older one, never in a younger one. */
+async function ageCategoryTooYoung(t: TFunction, ageCategoryId: string | null, dob: string) {
+  const year = /^\d{4}-/.test(dob) ? Number(dob.slice(0, 4)) : null;
+  if (!ageCategoryId || !year) return null;
+  const cat = await db.query.ageCategories.findFirst({
+    where: eq(ageCategories.id, ageCategoryId),
+    columns: { code: true, birthYearFrom: true },
+  });
+  if (!cat) return t("Kategori usia tidak ditemukan");
+  if (cat.birthYearFrom != null && year < cat.birthYearFrom)
+    return t("{code} hanya untuk kelahiran {from} ke atas — pilih kategori lain.", { code: cat.code, from: cat.birthYearFrom });
+  return null;
+}
+
 /** Two requests can pass the check above together; the unique index then rejects the second. */
 function isDuplicateNisn(e: unknown) {
   return duplicateKeyOf(e)?.includes("nisn") ?? false;
@@ -161,6 +177,8 @@ export async function createPlayer(
   const row = toRow(parsed.data);
   const taken = await nisnTaken(t, row.nisn);
   if (taken) return formError(t, { nisn: taken }, formData);
+  const ageError = await ageCategoryTooYoung(t, row.ageCategoryId, row.dob);
+  if (ageError) return formError(t, { ageCategoryId: ageError }, formData);
 
   // The registration number comes from the highest one in use; if another request
   // takes it first, ask again.
@@ -214,6 +232,8 @@ export async function updatePlayer(
   const row = toRow(parsed.data);
   const taken = await nisnTaken(t, row.nisn, id);
   if (taken) return formError(t, { nisn: taken }, formData);
+  const ageError = await ageCategoryTooYoung(t, row.ageCategoryId, row.dob);
+  if (ageError) return formError(t, { ageCategoryId: ageError }, formData);
 
   try {
     await db
@@ -250,4 +270,41 @@ export async function updatePlayer(
   revalidatePath(`/registry/pemain/${id}`);
   revalidatePath("/registry/pemain");
   redirect(`/registry/pemain/${id}`);
+}
+
+/**
+ * Deletes a player for good. His stats, season history, badges, KU squad places and match
+ * line-ups go with him (foreign keys); match events he was in stay, without a name, so
+ * scores do not change. Needs his name typed, and is refused while he is in a match in play.
+ */
+export async function deletePlayer(formData: FormData) {
+  const t = await getT();
+  const user = await actionUser("registry.player:delete");
+  const id = String(formData.get("id"));
+  const typed = String(formData.get("confirm") ?? "").trim();
+
+  const p = await db.query.players.findFirst({ where: eq(players.id, id) });
+  if (!p || !inClubScope(await getClubScope(), p.clubId, p.secondClubId)) throw new Error(t("Pemain tidak ditemukan."));
+  if (typed !== p.fullName.trim()) throw new Error(t("Nama pemain yang diketik tidak cocok"));
+
+  const impact = await getPlayerDeleteImpact(id);
+  if (impact.live > 0)
+    throw new Error(t("Pemain ini sedang bermain di pertandingan yang berlangsung. Akhiri pertandingan dahulu."));
+
+  await db.delete(players).where(eq(players.id, id));
+  await releaseMedia(p.photoUrl, ...DOCUMENT_KEYS.map((k) => p[k]));
+
+  await recordAudit({
+    actorId: user.id,
+    actorName: user.name,
+    actorRole: user.role,
+    action: "player.delete",
+    entityType: "player",
+    entityId: id,
+    summary: auditText("Pemain {name} ({regNo}) dihapus", { name: p.fullName, regNo: p.registrationNo }),
+    before: { fullName: p.fullName, registrationNo: p.registrationNo, nisn: p.nisn, clubId: p.clubId, ...impact },
+  });
+
+  revalidatePath("/", "layout");
+  redirect("/registry/pemain");
 }
