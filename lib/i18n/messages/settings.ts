@@ -96,4 +96,7 @@ export const settings = {
   "Ringkasan::kolom": "Summary",
   "Peran Anda belum memiliki akses ke menu apa pun": "Your role does not have access to any menu yet",
   "Hubungi Super Admin agar peran Anda diberi akses pada Pengaturan → Hak Akses Peran, lalu masuk kembali.": "Contact the Super Admin to have your role given access under Settings → Role Access Rights, then sign in again.",
+  "Halaman ini tidak tersedia tanpa login": "This page is not available without signing in",
+  "Akses publik untuk halaman ini sedang dibatasi. Silakan masuk ke akun Anda untuk melanjutkan.": "Public access to this page is currently restricted. Please sign in to your account to continue.",
+  "Lihat halaman publik": "View public page",
 } as const;

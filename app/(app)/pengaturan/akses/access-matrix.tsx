@@ -8,15 +8,16 @@ import {
   ALL_CAPABILITIES,
   CAPABILITY_GROUPS,
   CAPABILITY_INFO,
-  EDITABLE_ROLES,
+  MATRIX_ROLES,
+  MATRIX_ROLE_DESCRIPTION,
+  MATRIX_ROLE_LABEL,
   REQUIRES,
-  ROLE_DESCRIPTION,
   ROLE_LABEL,
   isHoldable,
   normalizeGrants,
   type Capability,
-  type EditableRole,
   type GrantMatrix,
+  type MatrixRole,
 } from "@/lib/auth/rbac";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -74,11 +75,11 @@ export function AccessMatrix({ saved: initial, defaults }: { saved: GrantMatrix;
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
 
   const dirtyRoles = useMemo(
-    () => EDITABLE_ROLES.filter((r) => !sameSet(draft[r], saved[r])),
+    () => MATRIX_ROLES.filter((r) => !sameSet(draft[r], saved[r])),
     [draft, saved],
   );
   const dirty = dirtyRoles.length > 0;
-  const anyCustom = EDITABLE_ROLES.some((r) => !sameSet(draft[r], defaults[r]));
+  const anyCustom = MATRIX_ROLES.some((r) => !sameSet(draft[r], defaults[r]));
 
   const q = query.trim().toLowerCase();
   const matches = (cap: Capability) =>
@@ -86,7 +87,7 @@ export function AccessMatrix({ saved: initial, defaults }: { saved: GrantMatrix;
     `${CAPABILITY_INFO[cap].label} ${CAPABILITY_INFO[cap].description} ${t.dyn(CAPABILITY_INFO[cap].label)} ${t.dyn(CAPABILITY_INFO[cap].description)} ${cap}`.toLowerCase().includes(q);
 
   /** Turning something on also turns on what it needs; turning it off drops what depended on it. */
-  function setMany(role: EditableRole, caps: readonly Capability[], on: boolean) {
+  function setMany(role: MatrixRole, caps: readonly Capability[], on: boolean) {
     setDraft((cur) => {
       const next = new Set(cur[role]);
       for (const cap of caps) {
@@ -112,7 +113,7 @@ export function AccessMatrix({ saved: initial, defaults }: { saved: GrantMatrix;
     });
   }
 
-  const differsFromDefault = (role: EditableRole, cap: Capability) =>
+  const differsFromDefault = (role: MatrixRole, cap: Capability) =>
     draft[role].includes(cap) !== defaults[role].includes(cap);
 
   const toggleGroup = (id: string) =>
@@ -180,13 +181,13 @@ export function AccessMatrix({ saved: initial, defaults }: { saved: GrantMatrix;
                     {t("Tetap · {n}", { n: ALL_CAPABILITIES.length })}
                   </span>
                 </th>
-                {EDITABLE_ROLES.map((role) => (
+                {MATRIX_ROLES.map((role) => (
                   <th
                     key={role}
                     className="sticky top-0 z-20 border-b border-line bg-surface px-2 py-3 text-center"
-                    title={t(ROLE_DESCRIPTION[role])}
+                    title={t(MATRIX_ROLE_DESCRIPTION[role])}
                   >
-                    <span className="block text-xs font-semibold text-ink">{t(ROLE_LABEL[role])}</span>
+                    <span className="block text-xs font-semibold text-ink">{t(MATRIX_ROLE_LABEL[role])}</span>
                     <span className="mt-0.5 block text-[10px] font-normal text-ink-muted">
                       {draft[role].length}/{ALL_CAPABILITIES.filter((c) => isHoldable(role, c)).length}
                       {dirtyRoles.includes(role) && <span className="text-warn"> · {t("diubah")}</span>}
@@ -246,7 +247,7 @@ export function AccessMatrix({ saved: initial, defaults }: { saved: GrantMatrix;
                       <td className="border-b border-line-soft bg-surface-2 px-2 py-2 text-center">
                         <Check className="mx-auto size-4 text-success" aria-label={t("Seluruh izin")} />
                       </td>
-                      {EDITABLE_ROLES.map((role) => {
+                      {MATRIX_ROLES.map((role) => {
                         const holdable = group.caps.filter((c) => isHoldable(role, c));
                         const have = holdable.filter((c) => draft[role].includes(c)).length;
                         const state = have === 0 ? "none" : have === holdable.length ? "all" : "some";
@@ -259,7 +260,7 @@ export function AccessMatrix({ saved: initial, defaults }: { saved: GrantMatrix;
                                 <GroupBox
                                   state={state}
                                   disabled={pending}
-                                  label={t("Semua izin {group} — {role}", { group: t.dyn(group.title), role: t(ROLE_LABEL[role]) })}
+                                  label={t("Semua izin {group} — {role}", { group: t.dyn(group.title), role: t(MATRIX_ROLE_LABEL[role]) })}
                                   onChange={(on) => setMany(role, holdable, on)}
                                 />
                                 <span className="text-[10px] tabular-nums text-ink-muted">
@@ -302,7 +303,7 @@ export function AccessMatrix({ saved: initial, defaults }: { saved: GrantMatrix;
                             <td className="border-b border-line-soft px-2 py-2.5 text-center align-middle">
                               <Check className="mx-auto size-4 text-success" aria-label={t("Diizinkan")} />
                             </td>
-                            {EDITABLE_ROLES.map((role) => {
+                            {MATRIX_ROLES.map((role) => {
                               const locked = !isHoldable(role, cap);
                               const checked = draft[role].includes(cap);
                               const custom = !locked && differsFromDefault(role, cap);
@@ -326,7 +327,7 @@ export function AccessMatrix({ saved: initial, defaults }: { saved: GrantMatrix;
                                       className="size-4 cursor-pointer accent-[var(--color-brand)] disabled:cursor-not-allowed"
                                       checked={checked}
                                       disabled={pending}
-                                      aria-label={t("{label} — {role}", { label: t.dyn(info.label), role: t(ROLE_LABEL[role]) })}
+                                      aria-label={t("{label} — {role}", { label: t.dyn(info.label), role: t(MATRIX_ROLE_LABEL[role]) })}
                                       onChange={(e) => setMany(role, [cap], e.target.checked)}
                                     />
                                   )}
@@ -356,7 +357,7 @@ export function AccessMatrix({ saved: initial, defaults }: { saved: GrantMatrix;
       <div className="sticky bottom-24 z-20 flex flex-wrap items-center gap-2 rounded-3xl bg-night px-4 py-2.5 text-white sm:rounded-full shadow-[0_18px_40px_-12px_rgba(20,20,20,0.65)] lg:bottom-4">
         <span className="mr-auto text-xs text-night-muted">
           {dirty
-            ? t("{n} peran belum disimpan: {roles}", { n: dirtyRoles.length, roles: dirtyRoles.map((r) => t(ROLE_LABEL[r])).join(", ") })
+            ? t("{n} peran belum disimpan: {roles}", { n: dirtyRoles.length, roles: dirtyRoles.map((r) => t(MATRIX_ROLE_LABEL[r])).join(", ") })
             : t("Tidak ada perubahan yang belum disimpan.")}
         </span>
         <Button

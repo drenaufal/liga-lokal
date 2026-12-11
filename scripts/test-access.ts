@@ -8,6 +8,8 @@ import {
   CAPABILITY_GROUPS,
   CAPABILITY_INFO,
   EDITABLE_ROLES,
+  GUEST_GRANTS,
+  MATRIX_ROLES,
   REQUIRES,
   ROLES,
   can,
@@ -15,6 +17,7 @@ import {
   canSeeRole,
   defaultGrants,
   diffAgainstDefaults,
+  isHoldable,
   normalizeGrants,
   resolveGrants,
   type Capability,
@@ -30,7 +33,7 @@ const ok = (cond: unknown, label: string) => {
 };
 
 const defaults = () =>
-  Object.fromEntries(EDITABLE_ROLES.map((r) => [r, normalizeGrants(r, defaultGrants(r))])) as GrantMatrix;
+  Object.fromEntries(MATRIX_ROLES.map((r) => [r, normalizeGrants(r, defaultGrants(r))])) as GrantMatrix;
 const hrefs = (role: Role, grants?: Capability[]) => navFor({ role, grants: grants ?? resolveGrants(role) }).map((n) => n.key);
 
 /* ── Catalog ── */
@@ -139,6 +142,18 @@ ok(allowedChildHrefs("keuangan", "unit_bisnis").length === 7 && allowedChildHref
 ok(normalizeGrants("unit_bisnis", ["finance:view", "finance.units:manage"]).join() === "finance:view", "managing units without seeing all units is dropped");
 ok(normalizeGrants("viewer", ["finance:view", "finance:all-units"]).includes("finance:all-units"), "a super admin can hand all-units access to any role");
 ok(navFor("super_admin").some((n) => n.key === "keuangan") && !hrefs("viewer").includes("keuangan"), "Keuangan is in the super admin's menu and not in a viewer's");
+
+/* ── Guest (unauthenticated visitor) ── */
+const guestDefault = defaultGrants("guest");
+ok(guestDefault.length === GUEST_GRANTS.length && GUEST_GRANTS.every((c) => guestDefault.includes(c)), "guest default matches GUEST_GRANTS");
+ok(isHoldable("guest", "article:view") && !isHoldable("guest", "match:events") && !isHoldable("guest", "settings:view") && !isHoldable("guest", "access:manage"), "guest can only hold public read-only capabilities");
+const guestForged = resolveGrants("guest", { guest: { "match:events": true, "finance:view": true, "article:view": false } });
+ok(!guestForged.includes("match:events") && !guestForged.includes("finance:view") && !guestForged.includes("article:view"), "guest overrides cannot grant non-public capabilities and can revoke public ones");
+const guestEdited = defaults();
+guestEdited.guest = guestEdited.guest.filter((c) => c !== "player-profile:view");
+const guestDiff = diffAgainstDefaults(guestEdited);
+ok(guestDiff.guest?.["player-profile:view"] === false && Object.keys(guestDiff).join() === "guest", "guest diff records revocations cleanly");
+ok(!resolveGrants("guest", guestDiff).includes("player-profile:view") && resolveGrants("guest", guestDiff).includes("competition:view"), "guest diff round-trips through resolveGrants");
 
 console.log(failures ? `\n${failures} check(s) failed` : "\nAll access checks passed");
 process.exit(failures ? 1 : 0);

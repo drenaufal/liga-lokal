@@ -1,8 +1,8 @@
 import { redirect } from "next/navigation";
 import { eq } from "drizzle-orm";
 import { auth } from "./index";
-import { GUEST_GRANTS, can, canAny, type Capability, type Role } from "./rbac";
-import { getGrantsForRole } from "./permissions";
+import { can, canAny, type Capability, type Role } from "./rbac";
+import { getGrantsForRole, getGuestGrants } from "./permissions";
 import { homeHref } from "@/lib/nav";
 import { db } from "@/lib/db";
 import { coaches, operatorCompetitions, users } from "@/lib/db/schema";
@@ -48,9 +48,6 @@ export async function requireAnyCapability(caps: readonly Capability[]) {
   if (!canAny(user, caps)) redirect(deniedTarget(user, caps[0]));
   return user;
 }
-
-/** The read-only viewer behind a page that is open to visitors without an account. */
-const GUEST = { role: "viewer" as Role, grants: GUEST_GRANTS, guest: true as const };
 
 /** The SSB the signed-in account looks after: a coach's primary and second club (none for other accounts). */
 export const getOwnClubIds = cache(async (): Promise<string[]> => {
@@ -108,8 +105,8 @@ export const isGuest = cache(async () => !(await getCurrentUser()));
 
 /**
  * Guard for the pages that are open to visitors. A signed-in person needs the capability, as
- * everywhere else; a visitor passes only for the read-only capabilities in `GUEST_GRANTS`, and
- * is otherwise sent to the login page. Returns something `can()` accepts either way.
+ * everywhere else; a visitor passes only for the capabilities currently granted to "guest" in the
+ * access matrix, and is otherwise sent to /tanpa-akses. Returns something `can()` accepts either way.
  */
 export async function requireViewerCapability(cap: Capability) {
   return requireAnyViewerCapability([cap]);
@@ -122,8 +119,9 @@ export async function requireAnyViewerCapability(caps: readonly Capability[]) {
     if (!canAny(user, caps)) redirect(deniedTarget(user, caps[0]));
     return user;
   }
-  if (!canAny(GUEST, caps)) redirect("/login");
-  return GUEST;
+  const guest = { role: "viewer" as Role, grants: await getGuestGrants(), guest: true as const };
+  if (!canAny(guest, caps)) redirect("/tanpa-akses");
+  return guest;
 }
 
 /**

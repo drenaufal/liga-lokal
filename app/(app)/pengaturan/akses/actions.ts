@@ -5,8 +5,8 @@ import { actionUser } from "@/lib/auth/session";
 import { getGrantMatrix, saveGrantMatrix } from "@/lib/auth/permissions";
 import {
   ALL_CAPABILITIES,
-  EDITABLE_ROLES,
-  ROLE_LABEL,
+  MATRIX_ROLES,
+  MATRIX_ROLE_LABEL,
   normalizeGrants,
   type Capability,
   type GrantMatrix,
@@ -21,9 +21,9 @@ export async function saveAccessMatrix(input: Record<string, string[]>) {
 
   const known = new Set<string>(ALL_CAPABILITIES);
   const matrix = {} as GrantMatrix;
-  for (const role of EDITABLE_ROLES) {
+  for (const role of MATRIX_ROLES) {
     const list = input?.[role];
-    if (!Array.isArray(list)) throw new Error(t("Data hak akses untuk peran {role} tidak lengkap.", { role: t(ROLE_LABEL[role]) }));
+    if (!Array.isArray(list)) throw new Error(t("Data hak akses untuk peran {role} tidak lengkap.", { role: t(MATRIX_ROLE_LABEL[role]) }));
     if (list.some((c) => typeof c !== "string" || !known.has(c))) throw new Error(t("Terdapat izin yang tidak dikenal."));
     matrix[role] = normalizeGrants(role, list as Capability[]);
   }
@@ -31,7 +31,7 @@ export async function saveAccessMatrix(input: Record<string, string[]>) {
   const before = await getGrantMatrix();
   await saveGrantMatrix(matrix, actor.id);
 
-  const changes = EDITABLE_ROLES.flatMap((role) => {
+  const changes = MATRIX_ROLES.flatMap((role) => {
     const was = new Set(before[role]);
     const now = new Set(matrix[role]);
     const added = matrix[role].filter((c) => !was.has(c));
@@ -47,7 +47,7 @@ export async function saveAccessMatrix(input: Record<string, string[]>) {
       action: "access.update",
       entityType: "role_permissions",
       summary: auditText("Hak akses peran diperbarui: {roles}", {
-        roles: changes.map((c) => `${ROLE_LABEL[c.role]} (+${c.added.length} / −${c.removed.length})`).join(", "),
+        roles: changes.map((c) => `${MATRIX_ROLE_LABEL[c.role]} (+${c.added.length} / −${c.removed.length})`).join(", "),
       }),
       before: Object.fromEntries(changes.map((c) => [c.role, before[c.role]])),
       after: Object.fromEntries(changes.map((c) => [c.role, matrix[c.role]])),
