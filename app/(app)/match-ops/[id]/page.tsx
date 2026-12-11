@@ -19,6 +19,7 @@ import { ConsoleControls } from "./console-controls";
 import type { RosterPlayer } from "./event-entry";
 import { SquadSelection } from "./squad-selection";
 import { PlayerList } from "./player-list";
+import { RefreshPlayersButton } from "./refresh-players-button";
 import { AssignmentCard } from "./assignment-card";
 import { buildTallies } from "@/lib/match-tally";
 import { withAutomaticSaves } from "@/lib/automatic-saves";
@@ -62,6 +63,7 @@ export default async function MatchConsolePage({
   const canAmend = can(user, "match:amend");
   const canAssign = can(user, "match:assign");
   const canSquad = can(user, "match:squad");
+  const canRefreshPlayers = (canSquad || canOperate) && m.resultStatus !== "confirmed" && m.resultStatus !== "amended";
   const squadReady = [m.homeClubId, m.awayClubId].every((id) => id && d.lineups.some((l) => l.clubId === id));
   const assigned = !!m.refereeId && d.operators.length > 0 && squadReady;
   const officialOptions = canAssign && m.status === "scheduled" ? await getOfficialOptions(d.competitionId) : null;
@@ -213,6 +215,7 @@ export default async function MatchConsolePage({
               teamCounts={teamCounts}
               canRecord={canRecord}
               canQuick={canQuick}
+              headerAction={canRefreshPlayers ? <RefreshPlayersButton matchId={id} /> : undefined}
               hint={
                 canEvents
                   ? t("Pencatatan kejadian aktif setelah pertandingan dimulai.")

@@ -109,7 +109,7 @@ const GROUPS = [
   {
     id: "registry-player",
     title: msg("Master Data — Pemain"),
-    caps: ["registry.player:view", "registry.player:create", "registry.player:edit", "registry.player:verify"],
+    caps: ["registry.player:view", "registry.player:create", "registry.player:edit", "registry.player:delete", "registry.player:verify"],
   },
   { id: "registry-club", title: msg("Master Data — SSB"), caps: ["registry.club:view", "registry.club:create", "registry.club:edit"] },
   {
@@ -258,6 +258,13 @@ const DEFS: Record<Capability, Def> = {
   "registry.player:edit": {
     label: msg("Mengubah data pemain"),
     description: msg("Tombol Ubah data pada profil pemain (termasuk unggah foto & dokumen)."),
+    kind: "feature",
+    requires: "registry.player:view",
+    defaults: OPERATOR,
+  },
+  "registry.player:delete": {
+    label: msg("Menghapus pemain"),
+    description: msg("Tombol Hapus pada profil pemain: menghapus pemain beserta statistik, riwayat, dan dokumennya."),
     kind: "feature",
     requires: "registry.player:view",
     defaults: OPERATOR,
