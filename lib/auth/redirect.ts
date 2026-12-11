@@ -25,6 +25,8 @@ const OPEN_VIEWS = [
   new RegExp(`^/artikel/${UUID}$`, "i"),
   /^\/pemain$/,
   new RegExp(`^/pemain/${UUID}$`, "i"),
+  // guest no-access landing when a public menu is turned off
+  /^\/tanpa-akses$/,
 ];
 
 /**

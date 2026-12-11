@@ -3,7 +3,7 @@ import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { requireCapability } from "@/lib/auth/session";
 import { getGrantMatrix } from "@/lib/auth/permissions";
-import { EDITABLE_ROLES, defaultGrants, normalizeGrants, type GrantMatrix } from "@/lib/auth/rbac";
+import { MATRIX_ROLES, defaultGrants, normalizeGrants, type GrantMatrix } from "@/lib/auth/rbac";
 import { PageHeader } from "@/components/app/page-header";
 import { AccessMatrix } from "./access-matrix";
 import { getI18n } from "@/lib/i18n/server";
@@ -19,7 +19,7 @@ export default async function AccessPage() {
   await requireCapability("access:manage");
   const saved = await getGrantMatrix();
   const defaults = Object.fromEntries(
-    EDITABLE_ROLES.map((r) => [r, normalizeGrants(r, defaultGrants(r))]),
+    MATRIX_ROLES.map((r) => [r, normalizeGrants(r, defaultGrants(r))]),
   ) as GrantMatrix;
 
   return (

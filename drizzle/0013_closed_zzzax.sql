@@ -1,0 +1,1 @@
+ALTER TABLE `role_permissions` MODIFY COLUMN `role` enum('super_admin','admin','operator','referee','coach','scout','viewer','unit_bisnis','guest') NOT NULL;

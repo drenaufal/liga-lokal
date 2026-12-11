@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth/session";
+import { getGuestGrants } from "@/lib/auth/permissions";
 import { db } from "@/lib/db";
 import { scoringFormulas } from "@/lib/db/schema";
 import { eq } from "drizzle-orm";
@@ -9,7 +10,7 @@ import { Sidebar } from "@/components/app/sidebar";
 import { Topbar } from "@/components/app/topbar";
 import { MobileNav } from "@/components/app/mobile-nav";
 import { AccessNotice } from "@/components/app/access-notice";
-import { GUEST_GRANTS, type Role } from "@/lib/auth/rbac";
+import { type Role } from "@/lib/auth/rbac";
 import { OPEN_VIEW_HEADER } from "@/lib/auth/redirect";
 import { getT } from "@/lib/i18n/server";
 
@@ -39,7 +40,7 @@ export default async function AppLayout({
       }
     : null;
   const role: Role = user?.role ?? "viewer";
-  const grants = account?.grants ?? GUEST_GRANTS;
+  const grants = account?.grants ?? (await getGuestGrants());
 
   return (
     <div className="min-h-dvh bg-base lg:flex">

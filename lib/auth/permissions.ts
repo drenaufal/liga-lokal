@@ -3,12 +3,12 @@ import { db } from "@/lib/db";
 import { rolePermissions } from "@/lib/db/schema";
 import {
   ALL_CAPABILITIES,
-  EDITABLE_ROLES,
+  MATRIX_ROLES,
   diffAgainstDefaults,
   resolveGrants,
   type Capability,
-  type EditableRole,
   type GrantMatrix,
+  type MatrixRole,
   type Role,
   type RoleOverrides,
 } from "./rbac";
@@ -20,7 +20,7 @@ let warnedMissingTable = false;
  * not been migrated yet the app keeps running on the factory defaults.
  */
 export const getRoleOverrides = cache(async (): Promise<RoleOverrides> => {
-  let rows: { role: Role; capability: string; granted: boolean }[];
+  let rows: { role: Role | "guest"; capability: string; granted: boolean }[];
   try {
     rows = await db
       .select({
@@ -52,20 +52,25 @@ export async function getGrantsForRole(role: Role): Promise<Capability[]> {
   return resolveGrants(role, await getRoleOverrides());
 }
 
-/** Effective grants of every editable role, for the access-management screen. */
+/** Effective capabilities for unauthenticated visitors ("guest"). */
+export async function getGuestGrants(): Promise<Capability[]> {
+  return resolveGrants("guest", await getRoleOverrides());
+}
+
+/** Effective grants of every editable role + guest, for the access-management screen. */
 export async function getGrantMatrix(): Promise<GrantMatrix> {
   const overrides = await getRoleOverrides();
   return Object.fromEntries(
-    EDITABLE_ROLES.map((r) => [r, resolveGrants(r, overrides)]),
+    MATRIX_ROLES.map((r) => [r, resolveGrants(r, overrides)]),
   ) as GrantMatrix;
 }
 
 /** Replaces the saved overrides with the minimal diff of `matrix` against the defaults. */
 export async function saveGrantMatrix(matrix: GrantMatrix, updatedBy: string) {
   const overrides = diffAgainstDefaults(matrix);
-  const rows = EDITABLE_ROLES.flatMap((role) =>
+  const rows = MATRIX_ROLES.flatMap((role) =>
     Object.entries(overrides[role] ?? {}).map(([capability, granted]) => ({
-      role: role as EditableRole,
+      role: role as MatrixRole,
       capability,
       granted: !!granted,
       updatedBy,

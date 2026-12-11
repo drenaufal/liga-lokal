@@ -63,6 +63,8 @@ export const userRole = [
   "unit_bisnis",
 ] as const;
 
+export const permissionRole = [...userRole, "guest"] as const;
+
 export const verificationStatus = [
   "verified",
   "flagged",
@@ -235,7 +237,7 @@ export const rolePermissions = mysqlTable(
   "role_permissions",
   {
     id: id(),
-    role: mysqlEnum("role", userRole).notNull(),
+    role: mysqlEnum("role", permissionRole).notNull(),
     capability: varchar("capability", { length: 48 }).notNull(),
     granted: boolean("granted").notNull(),
     updatedBy: uuid("updated_by").references(() => users.id, { onDelete: "set null" }),

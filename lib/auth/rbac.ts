@@ -55,6 +55,20 @@ export const EDITABLE_ROLES: EditableRole[] = ROLES.filter(
   (r): r is EditableRole => r !== "super_admin",
 );
 
+/** Columns editable in Pengaturan → Hak Akses Peran: every editable account role plus unauthenticated visitors. */
+export type MatrixRole = EditableRole | "guest";
+export const MATRIX_ROLES: MatrixRole[] = [...EDITABLE_ROLES, "guest"];
+
+export const MATRIX_ROLE_LABEL: Record<MatrixRole, MessageId> = {
+  ...ROLE_LABEL,
+  guest: msg("Pengunjung (Tanpa Login)"),
+};
+
+export const MATRIX_ROLE_DESCRIPTION: Record<MatrixRole, MessageId> = {
+  ...ROLE_DESCRIPTION,
+  guest: msg("Pengunjung yang belum masuk akun: hanya dapat mengakses halaman publik baca-saja yang diizinkan."),
+};
+
 /**
  * Roles that can be handed out from Pengaturan → Manajemen Pengguna. Super Admin is hidden, and a
  * coach account is created from the coach's own profile (Registry → Pelatih) because it is tied to that record.
@@ -855,7 +869,8 @@ export const RESTRICTED: Partial<Record<Capability, readonly Role[]>> = {
 };
 
 /** Can this role ever hold the capability (independent of what is currently saved)? */
-export function isHoldable(role: Role, cap: Capability) {
+export function isHoldable(role: Role | "guest", cap: Capability) {
+  if (role === "guest") return GUEST_HOLDABLE.has(cap);
   return role === "super_admin" || !RESTRICTED[cap] || RESTRICTED[cap]!.includes(role);
 }
 
@@ -886,14 +901,15 @@ export const FILE_UPLOAD_CAPS: readonly Capability[] = [
  * Per-role deviations from the factory defaults, as saved by a Super Admin.
  * `true` grants a capability the role does not have by default, `false` revokes one it does.
  */
-export type RoleOverrides = Partial<Record<EditableRole, Partial<Record<Capability, boolean>>>>;
+export type RoleOverrides = Partial<Record<MatrixRole, Partial<Record<Capability, boolean>>>>;
 
-/** Complete grant sets for the editable roles (Super Admin is implicit). */
-export type GrantMatrix = Record<EditableRole, Capability[]>;
+/** Complete grant sets for the editable roles and guest visitors (Super Admin is implicit). */
+export type GrantMatrix = Record<MatrixRole, Capability[]>;
 
 /** Factory defaults: Administrator gets everything grantable, other roles what the catalog lists. */
-export function defaultGrants(role: Role): Capability[] {
+export function defaultGrants(role: Role | "guest"): Capability[] {
   if (role === "super_admin") return [...ALL_CAPABILITIES];
+  if (role === "guest") return [...GUEST_GRANTS];
   if (role === "admin") return ALL_CAPABILITIES.filter((c) => isHoldable(role, c));
   return ALL_CAPABILITIES.filter((c) => DEFS[c].defaults.includes(role as EditableRole));
 }
@@ -902,7 +918,7 @@ export function defaultGrants(role: Role): Capability[] {
  * Closes a grant set under {@link REQUIRES} and strips capabilities the role can never hold.
  * Revoking a base permission also drops everything that depended on it.
  */
-export function normalizeGrants(role: Role, grants: Iterable<Capability>): Capability[] {
+export function normalizeGrants(role: Role | "guest", grants: Iterable<Capability>): Capability[] {
   const set = new Set<Capability>();
   for (const cap of grants) if (isHoldable(role, cap)) set.add(cap);
   // drop anything whose prerequisite is missing (repeat: chains such as undo-any → events → view)
@@ -921,10 +937,10 @@ export function normalizeGrants(role: Role, grants: Iterable<Capability>): Capab
 }
 
 /** The capabilities of one role: factory defaults with the saved overrides applied. */
-export function resolveGrants(role: Role, overrides?: RoleOverrides | null): Capability[] {
+export function resolveGrants(role: Role | "guest", overrides?: RoleOverrides | null): Capability[] {
   if (role === "super_admin") return [...ALL_CAPABILITIES];
   const set = new Set<Capability>(defaultGrants(role));
-  for (const [cap, granted] of Object.entries(overrides?.[role as EditableRole] ?? {}) as [Capability, boolean][]) {
+  for (const [cap, granted] of Object.entries(overrides?.[role as MatrixRole] ?? {}) as [Capability, boolean][]) {
     if (granted) set.add(cap);
     else set.delete(cap);
   }
@@ -934,7 +950,7 @@ export function resolveGrants(role: Role, overrides?: RoleOverrides | null): Cap
 /** Turns the full matrix the Super Admin edited back into minimal overrides against the defaults. */
 export function diffAgainstDefaults(matrix: GrantMatrix): RoleOverrides {
   const out: RoleOverrides = {};
-  for (const role of EDITABLE_ROLES) {
+  for (const role of MATRIX_ROLES) {
     const wanted = new Set(normalizeGrants(role, matrix[role] ?? []));
     const base = new Set(normalizeGrants(role, defaultGrants(role)));
     const diff: Partial<Record<Capability, boolean>> = {};
@@ -981,6 +997,8 @@ export const GUEST_GRANTS: readonly Capability[] = [
   "intelligence.formula:view",
   "intelligence.badge:view",
 ];
+
+const GUEST_HOLDABLE = new Set<Capability>(GUEST_GRANTS);
 
 /** True when the subject holds at least one of the capabilities. */
 export function canAny(subject: AccessSubject, caps: readonly Capability[]): boolean {
