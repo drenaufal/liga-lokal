@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { BadgeCheck } from "lucide-react";
 import { listPublicPlayers, type PublicPlayerListParams } from "@/lib/queries/public-players";
 import { requireViewerCapability } from "@/lib/auth/session";
@@ -29,11 +30,17 @@ export default async function PublicPlayersPage({ searchParams }: { searchParams
   const { t } = await getI18n();
   await requireViewerCapability("player-profile:view");
   const params = await searchParams;
-  const { rows, total, page, pageSize, filters } = await listPublicPlayers(params);
-  const listQuery = new URLSearchParams(
-    Object.entries(params).filter((entry): entry is [string, string] => typeof entry[1] === "string"),
-  ).toString();
-  const returnTo = `/pemain${listQuery ? `?${listQuery}` : ""}`;
+  const { rows, total, page, pageSize, filters, selectedAgeYear } = await listPublicPlayers(params);
+  const query = new URLSearchParams();
+  for (const [key, value] of Object.entries(params)) {
+    if (typeof value === "string") query.set(key, value);
+    else if (Array.isArray(value)) value.forEach((item) => query.append(key, item));
+  }
+  const age = selectedAgeYear?.toString();
+  if (age === undefined) query.delete("age");
+  else query.set("age", age);
+  const returnTo = query.size ? `/pemain?${query}` : "/pemain";
+  if (params.age !== age) redirect(returnTo);
 
   return (
     <div>
@@ -46,7 +53,12 @@ export default async function PublicPlayersPage({ searchParams }: { searchParams
         <div className="flex flex-wrap items-center gap-2 border-b border-line-soft p-3">
           <SearchBox placeholder={t("Cari nama atau no. registrasi…")} />
           <FilterSelect param="club" placeholder={t("Semua klub")} options={filters.clubs.map((c) => ({ value: c.id, label: c.name }))} />
-          <FilterSelect param="age" placeholder={t("Semua KU")} options={filters.ageCategories.map((a) => ({ value: a.id, label: a.code }))} />
+          <FilterSelect
+            param="age"
+            aria-label={t("Tahun KU")}
+            placeholder={t("Semua tahun KU")}
+            options={filters.ageYears.map((year) => ({ value: String(year), label: String(year) }))}
+          />
           <FilterSelect
             param="position"
             placeholder={t("Semua posisi")}
@@ -73,7 +85,7 @@ export default async function PublicPlayersPage({ searchParams }: { searchParams
                   <TH><SortHeader field="club">{t("Klub")}</SortHeader></TH>
                   <TH>{t("Posisi")}</TH>
                   <TH>{t("Kaki")}</TH>
-                  <TH><SortHeader field="age">{t("KU::bidang")}</SortHeader></TH>
+                  <TH><SortHeader field="age">{t("Tahun KU")}</SortHeader></TH>
                   <TH>{t("Registrasi")}</TH>
                 </TR>
               </THead>
@@ -112,7 +124,7 @@ export default async function PublicPlayersPage({ searchParams }: { searchParams
                     </TD>
                     <TD><StatusBadge kind="position" value={p.position} /></TD>
                     <TD><FootPreference foot={p.foot} size={16} /></TD>
-                    <TD className="text-xs">{p.ageCode ?? "—"}</TD>
+                    <TD className="text-xs">{p.ageYear ?? "—"}</TD>
                     <TD className="font-mono text-xs text-ink-muted">{p.registrationNo}</TD>
                   </TR>
                 ))}

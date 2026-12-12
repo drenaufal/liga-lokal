@@ -19,7 +19,7 @@ import { getPlayerProfile, getRegistryFilters } from "@/lib/queries/registry";
 export type PublicPlayerListParams = {
   q?: string;
   club?: string;
-  age?: string;
+  age?: string | string[];
   position?: string;
   sort?: string;
   dir?: string;
@@ -29,6 +29,12 @@ export type PublicPlayerListParams = {
 export const PUBLIC_PLAYER_PAGE_SIZE = 20;
 
 export async function listPublicPlayers(params: PublicPlayerListParams) {
+  const { clubs: clubOptions, ageCategories: categories } = await getRegistryFilters(null);
+  const ageYears = [...new Set(categories.map((category) => category.birthYearFrom).filter((year) => year != null))]
+    .sort((a, b) => b - a);
+  const selectedAgeYear = ageYears.find((year) => String(year) === params.age)
+    ?? categories.find((category) => category.id === params.age)?.birthYearFrom;
+
   const sc = alias(clubs, "sc");
   const page = Math.max(1, Number(params.page) || 1);
   const conds: SQL[] = [];
@@ -44,16 +50,21 @@ export async function listPublicPlayers(params: PublicPlayerListParams) {
     );
   }
   if (params.club) conds.push(or(eq(players.clubId, params.club), eq(players.secondClubId, params.club))!);
-  if (params.age) conds.push(eq(players.ageCategoryId, params.age));
+  if (selectedAgeYear != null) {
+    const categoryIds = categories
+      .filter((category) => category.birthYearFrom === selectedAgeYear)
+      .map((category) => category.id);
+    conds.push(inArray(players.ageCategoryId, categoryIds));
+  }
   const roles = expandPosition(params.position);
   if (roles.length) conds.push(inArray(players.position, roles));
   const where = conds.length ? and(...conds) : undefined;
 
   const sortCol =
-    params.sort === "club" ? clubs.name : params.sort === "age" ? ageCategories.sortOrder : players.fullName;
+    params.sort === "club" ? clubs.name : params.sort === "age" ? ageCategories.birthYearFrom : players.fullName;
   const dir = params.dir === "desc" ? desc : asc;
 
-  const [rows, totalRes, filters] = await Promise.all([
+  const [rows, totalRes] = await Promise.all([
     db
       .select({
         id: players.id,
@@ -69,7 +80,7 @@ export async function listPublicPlayers(params: PublicPlayerListParams) {
         clubShort: clubs.shortName,
         secondClubName: sc.name,
         secondClubShort: sc.shortName,
-        ageCode: ageCategories.code,
+        ageYear: ageCategories.birthYearFrom,
       })
       .from(players)
       .leftJoin(clubs, eq(clubs.id, players.clubId))
@@ -80,7 +91,6 @@ export async function listPublicPlayers(params: PublicPlayerListParams) {
       .limit(PUBLIC_PLAYER_PAGE_SIZE)
       .offset((page - 1) * PUBLIC_PLAYER_PAGE_SIZE),
     db.select({ n: count() }).from(players).where(where),
-    getRegistryFilters(null),
   ]);
 
   return {
@@ -89,7 +99,8 @@ export async function listPublicPlayers(params: PublicPlayerListParams) {
     total: totalRes[0].n,
     page,
     pageSize: PUBLIC_PLAYER_PAGE_SIZE,
-    filters,
+    filters: { clubs: clubOptions, ageYears },
+    selectedAgeYear,
   };
 }
 
