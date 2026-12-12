@@ -1189,7 +1189,7 @@ async function main() {
         saves: a.saves,
         yellowCards: a.yellowCards,
         redCards: a.redCards,
-        minutesPlayed: a.minutesPlayed,
+        appearances: a.appearances,
       };
       statRows.push({
         playerId: p.id,

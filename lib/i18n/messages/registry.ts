@@ -27,6 +27,8 @@ export const registry = {
   "Cari nama, NISN, atau no. registrasi…": "Search name, NISN or registration no.…",
   "Semua klub": "All clubs",
   "Semua KU": "All age groups",
+  "Semua tahun KU": "All age-group years",
+  "Tahun KU": "Age-group year",
   "Semua posisi": "All positions",
   "GK — Kiper": "GK — Goalkeeper",
   "Semua status": "All statuses",
