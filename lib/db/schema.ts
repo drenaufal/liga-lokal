@@ -286,7 +286,7 @@ export type FormulaWeights = {
   save: number;
   yellowCard: number;
   redCard: number;
-  minutesPer90: number;
+  appearance: number;
 };
 
 export const scoringFormulas = mysqlTable("scoring_formulas", {

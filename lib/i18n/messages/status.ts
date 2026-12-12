@@ -76,5 +76,4 @@ export const status = {
   "Duel menang": "Duel won",
   "Kartu kuning": "Yellow card",
   "Kartu merah": "Red card",
-  "Menit / 90": "Minutes / 90",
 } as const;

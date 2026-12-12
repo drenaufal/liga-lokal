@@ -74,6 +74,9 @@ export default async function PublicPlayersPage({ searchParams }: { searchParams
                   <TH>{t("Posisi")}</TH>
                   <TH>{t("Kaki")}</TH>
                   <TH><SortHeader field="age">{t("KU::bidang")}</SortHeader></TH>
+                  <TH className="text-right">
+                    <SortHeader field="score" align="right" initialDirection="desc">{t("Skor")}</SortHeader>
+                  </TH>
                   <TH>{t("Registrasi")}</TH>
                 </TR>
               </THead>
@@ -113,6 +116,7 @@ export default async function PublicPlayersPage({ searchParams }: { searchParams
                     <TD><StatusBadge kind="position" value={p.position} /></TD>
                     <TD><FootPreference foot={p.foot} size={16} /></TD>
                     <TD className="text-xs">{p.ageCode ?? "—"}</TD>
+                    <TD className="text-right font-semibold tabular-nums">{Math.round(p.score)}</TD>
                     <TD className="font-mono text-xs text-ink-muted">{p.registrationNo}</TD>
                   </TR>
                 ))}

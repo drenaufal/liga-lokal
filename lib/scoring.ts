@@ -3,8 +3,7 @@ import { msg } from "@/lib/i18n/translate";
 
 /**
  * The formula follows the one-tap buttons on the match page (see `lib/quick-events.ts`), the
- * keeper's saves (derived from the opposing shots on target, so they have no button) and playing
- * time. Anything the operators cannot record does not score.
+ * keeper's saves (derived from opposing shots on target) and the player's match appearances.
  */
 export const DEFAULT_WEIGHTS: FormulaWeights = {
   goal: 6,
@@ -15,7 +14,7 @@ export const DEFAULT_WEIGHTS: FormulaWeights = {
   save: 1.5,
   yellowCard: -1.5,
   redCard: -5,
-  minutesPer90: 1.5,
+  appearance: 1.5,
 };
 
 export const WEIGHT_KEYS = Object.keys(DEFAULT_WEIGHTS) as (keyof FormulaWeights)[];
@@ -30,7 +29,7 @@ export const WEIGHT_LABELS: Record<keyof FormulaWeights, string> = {
   save: msg("Penyelamatan"),
   yellowCard: msg("Kartu kuning"),
   redCard: msg("Kartu merah"),
-  minutesPer90: msg("Menit / 90"),
+  appearance: msg("Penampilan"),
 };
 
 /** Slider range of each weight; the server clamps to it too. */
@@ -43,7 +42,7 @@ export const WEIGHT_RANGE: Record<keyof FormulaWeights, readonly [min: number, m
   save: [0, 8],
   yellowCard: [-8, 8],
   redCard: [-8, 8],
-  minutesPer90: [0, 8],
+  appearance: [0, 8],
 };
 
 const clampWeight = (key: keyof FormulaWeights, value: number) => {
@@ -66,10 +65,13 @@ export function normalizeWeights(raw: unknown): FormulaWeights {
   ) as FormulaWeights;
 }
 
-/** Weights submitted from the editor: same shape as stored ones, but unknown input becomes 0. */
+/** Older editor submissions omit appearance, so use its default for those submissions. */
 export function weightsFromInput(raw: Record<string, number>): FormulaWeights {
   return Object.fromEntries(
-    WEIGHT_KEYS.map((k) => [k, clampWeight(k, Number.isFinite(raw[k]) ? Number(raw[k]) : 0)]),
+    WEIGHT_KEYS.map((k) => {
+      const fallback = k === "appearance" ? DEFAULT_WEIGHTS.appearance : 0;
+      return [k, clampWeight(k, Number.isFinite(raw[k]) ? raw[k] : fallback)];
+    }),
   ) as FormulaWeights;
 }
 
@@ -82,7 +84,7 @@ export type ScorableStats = {
   saves: number;
   yellowCards: number;
   redCards: number;
-  minutesPlayed: number;
+  appearances: number;
 };
 
 /** The stat line `computeScore` reads, picked from any row that has these counters. */
@@ -96,7 +98,7 @@ export function scorableOf(s: ScorableStats): ScorableStats {
     saves: s.saves,
     yellowCards: s.yellowCards,
     redCards: s.redCards,
-    minutesPlayed: s.minutesPlayed,
+    appearances: s.appearances,
   };
 }
 
@@ -105,7 +107,6 @@ export function computeScore(
   s: ScorableStats,
   w: FormulaWeights = DEFAULT_WEIGHTS,
 ): number {
-  const per90 = s.minutesPlayed / 90;
   const raw =
     s.goals * w.goal +
     s.assists * w.assist +
@@ -115,7 +116,7 @@ export function computeScore(
     s.saves * w.save +
     s.yellowCards * w.yellowCard +
     s.redCards * w.redCard +
-    per90 * w.minutesPer90;
+    s.appearances * w.appearance;
   return Math.round(raw * 10) / 10;
 }
 

@@ -1,7 +1,7 @@
-import { and, asc, count, desc, eq, inArray, like, or, type SQL } from "drizzle-orm";
+import { and, asc, count, desc, eq, inArray, like, or, sql, type SQL } from "drizzle-orm";
 import { alias } from "drizzle-orm/mysql-core";
 import { db } from "@/lib/db";
-import { ageCategories, clubs, players } from "@/lib/db/schema";
+import { ageCategories, clubs, players, playerStats } from "@/lib/db/schema";
 import { expandPosition } from "@/lib/positions";
 import { getPlayerProfile, getRegistryFilters } from "@/lib/queries/registry";
 
@@ -49,9 +49,23 @@ export async function listPublicPlayers(params: PublicPlayerListParams) {
   if (roles.length) conds.push(inArray(players.position, roles));
   const where = conds.length ? and(...conds) : undefined;
 
+  // Match the all-clubs profile total. A scalar lookup keeps pagination intact
+  // even if older data has multiple career rows with a null tournament ID.
+  const scoreAlias = "career_score";
+  const careerScore = sql<number>`coalesce(
+    (select ${playerStats.score} from ${playerStats}
+      where ${playerStats.playerId} = ${players.id}
+        and ${playerStats.tournamentId} is null and ${playerStats.season} = ${"career"}
+      order by ${playerStats.id} limit 1),
+    (select floor(sum(${playerStats.score}) * 10 + 0.5) / 10 from ${playerStats}
+      where ${playerStats.playerId} = ${players.id} and ${playerStats.tournamentId} is not null),
+    0
+  )`.mapWith(Number).as(scoreAlias);
+
+  const sortByScore = params.sort === "score";
   const sortCol =
     params.sort === "club" ? clubs.name : params.sort === "age" ? ageCategories.sortOrder : players.fullName;
-  const dir = params.dir === "desc" ? desc : asc;
+  const dir = (params.dir ?? (sortByScore ? "desc" : "asc")) === "desc" ? desc : asc;
 
   const [rows, totalRes, filters] = await Promise.all([
     db
@@ -70,13 +84,14 @@ export async function listPublicPlayers(params: PublicPlayerListParams) {
         secondClubName: sc.name,
         secondClubShort: sc.shortName,
         ageCode: ageCategories.code,
+        score: careerScore,
       })
       .from(players)
       .leftJoin(clubs, eq(clubs.id, players.clubId))
       .leftJoin(sc, eq(sc.id, players.secondClubId))
       .leftJoin(ageCategories, eq(ageCategories.id, players.ageCategoryId))
       .where(where)
-      .orderBy(dir(sortCol), asc(players.fullName), asc(players.id))
+      .orderBy(dir(sortByScore ? sql.identifier(scoreAlias) : sortCol), asc(players.fullName), asc(players.id))
       .limit(PUBLIC_PLAYER_PAGE_SIZE)
       .offset((page - 1) * PUBLIC_PLAYER_PAGE_SIZE),
     db.select({ n: count() }).from(players).where(where),
