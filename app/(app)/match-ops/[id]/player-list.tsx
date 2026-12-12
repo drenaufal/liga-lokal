@@ -531,9 +531,7 @@ function PlayerCard({
   const sentOff = tl.red > 0;
   const inactive = sentOff || p.state !== "playing";
 
-  // Name and position are not shown on the card (the shirt number identifies the player); they stay
-  // in the tooltip and for screen readers.
-  const who = `${p.number ? `#${p.number} ` : ""}${p.name} · ${positionText(p.position, t)}`;
+  const positionLabel = positionText(p.position, t);
   const sideButtons = canQuick && (
     <>
       <button type="button" disabled={inactive} onClick={onSubstitute} title={t("Pergantian")} aria-label={t("Ganti {name}", { name: p.name })} className="grid size-10 shrink-0 place-items-center rounded-full bg-block-pink text-ink disabled:opacity-40"><ArrowLeftRight className="size-4" /></button>
@@ -544,27 +542,32 @@ function PlayerCard({
   return (
     <div className={cn("rounded-2xl bg-surface-2/70 p-3", sentOff && "bg-brand/5 ring-1 ring-brand/20")}>
       <div className="flex flex-col gap-3 @2xl:flex-row @2xl:items-center">
-        <div className="flex min-w-0 items-center gap-3 @2xl:flex-none">
+        <div className="flex min-w-0 items-center gap-3 @2xl:w-60 @2xl:flex-none">
           <span
-            title={who}
             className={cn(
               "relative grid size-12 shrink-0 place-items-center rounded-full font-display text-xl leading-none",
               p.state === "bench" ? "bg-elevated text-ink-secondary" : "bg-night text-white",
             )}
           >
-            <span aria-hidden="true">{p.number ?? "–"}</span>
-            <span className="sr-only">{who}</span>
+            {p.number ?? "–"}
             {p.captain && (
               <span className="absolute -right-1 -top-1 grid size-4 place-items-center rounded-full bg-brand text-[8px] font-bold text-white">
                 C
               </span>
             )}
           </span>
-          <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-ink-muted @2xl:w-28 @2xl:flex-none">
-            {tl.saves > 0 && <span className="font-semibold text-success">{t("{n} save", { n: tl.saves })}</span>}
-            <Tags tally={tl} full={!canQuick} />
-          </span>
-          {/* phones: substitution and ⋯ stay next to the number, the event buttons get their own row */}
+          <div className="min-w-0 flex-1">
+            <p className="break-words text-sm font-semibold">{p.name}</p>
+            <p className="text-[11px] text-ink-muted">
+              <span aria-hidden="true" title={positionLabel}>{p.position || "—"}</span>
+              <span className="sr-only">{positionLabel}</span>
+            </p>
+            <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-ink-muted empty:hidden">
+              {tl.saves > 0 && <span className="font-semibold text-success">{t("{n} save", { n: tl.saves })}</span>}
+              <Tags tally={tl} full={!canQuick} />
+            </div>
+          </div>
+          {/* On phones, substitution and ⋯ stay next to the player details. */}
           {sideButtons && <span className="flex shrink-0 gap-1.5 @2xl:hidden">{sideButtons}</span>}
         </div>
 
