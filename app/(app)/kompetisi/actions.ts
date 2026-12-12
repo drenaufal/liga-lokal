@@ -12,7 +12,8 @@ import { can } from "@/lib/auth/rbac";
 import { assertCompetitionAccess } from "@/lib/competition-access";
 import { auditText, changedSuffix, recordAudit } from "@/lib/audit";
 import { formError, type FormState } from "@/lib/form";
-import { activeFormulaWeights, purgeKu } from "@/lib/ku-delete";
+import { purgeKu } from "@/lib/ku-delete";
+import { lockActiveFormulaWeights } from "@/lib/formula-scores";
 import { getCompetition, getCompetitionImpact } from "@/lib/queries/competition";
 import { insertReturning } from "@/lib/db/returning";
 import { slugify } from "@/lib/utils";
@@ -161,10 +162,10 @@ export async function deleteCompetition(formData: FormData) {
   const kuIds = (await db.select({ id: tournaments.id }).from(tournaments).where(eq(tournaments.competitionId, id))).map(
     (k) => k.id,
   );
-  const weights = await activeFormulaWeights();
   // name tag / certificate designs go with the Turnamen (rows by cascade, their images here)
   const designs = await db.select({ url: printTemplates.imageUrl }).from(printTemplates).where(eq(printTemplates.competitionId, id));
   await db.transaction(async (tx) => {
+    const weights = await lockActiveFormulaWeights(tx);
     for (const kuId of kuIds) await purgeKu(tx, kuId, weights);
     await tx.delete(competitions).where(eq(competitions.id, id));
   });

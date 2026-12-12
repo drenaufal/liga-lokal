@@ -270,7 +270,7 @@ export async function getFormulaData(params: IntelligenceParams = {}, scope: str
       score: playerStats.score,
       goals: playerStats.goals,
       assists: playerStats.assists,
-      saves: playerStats.saves, // not scored, but the preview can still be sorted by it
+      saves: playerStats.saves,
       interceptions: playerStats.interceptions,
       yellowCards: playerStats.yellowCards,
       redCards: playerStats.redCards,

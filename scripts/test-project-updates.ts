@@ -1,7 +1,8 @@
 /** Integration checks create and remove a NEW footgrit_test_* database on localhost only. */
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import mysql from "mysql2/promise";
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { migrate } from "drizzle-orm/mysql2/migrator";
 import { DEFAULT_WEIGHTS } from "@/lib/scoring";
 
@@ -90,12 +91,19 @@ async function main() {
     await syncMatchStats(id.match, DEFAULT_WEIGHTS); await syncMatchStats(id.match, DEFAULT_WEIGHTS);
     let keeperStats = await db.select().from(s.playerStats).where(and(eq(s.playerStats.playerId, id.benchKeeper), eq(s.playerStats.tournamentId, id.ku)));
     assert.equal(keeperStats[0].saves, 1); assert.equal(keeperStats[0].minutesPlayed, 40);
+    assert.equal(keeperStats[0].appearances, 1);
+    assert.equal(keeperStats[0].score, 9.8);
     const oldKeeperStats = await db.select().from(s.playerStats).where(and(eq(s.playerStats.playerId, id.keeper), eq(s.playerStats.tournamentId, id.ku)));
     assert.equal(oldKeeperStats[0].saves, 1);
+    assert.equal(oldKeeperStats[0].appearances, 1);
+    assert.equal(oldKeeperStats[0].score, 3);
+    assert.deepEqual(await db.select().from(s.playerStats).where(eq(s.playerStats.playerId, id.bench)), []);
     const secondShot = data!.events.find((e) => e.type === "shot_on" && e.minute === 25)!;
     await voidManualMatchEvent(id.match, secondShot.id, "QA correction"); await syncMatchStats(id.match, DEFAULT_WEIGHTS);
     keeperStats = await db.select().from(s.playerStats).where(and(eq(s.playerStats.playerId, id.benchKeeper), eq(s.playerStats.tournamentId, id.ku)));
     assert.equal(keeperStats[0].saves, 0);
+    assert.equal(keeperStats[0].appearances, 1);
+    assert.equal(keeperStats[0].score, 8.3);
     console.log("✓ Save removal, goalkeeper substitution, bench/off guards, correction rollback and idempotent statistics");
     await db.insert(s.playerStats).values({ playerId: id.striker, tournamentId: id.ku2, season: "2026", score: 50 });
     await awardTournamentMvp({ kuId: id.ku, playerId: id.striker });
@@ -146,6 +154,64 @@ async function main() {
     assert.equal((await seedCoachDsp(db, { maxMatches: 2, perKu: 2 })).matches.length, 0);
     assert.equal((await db.select().from(s.matchDspSubmissions)).length, 6);
     console.log("✓ DSP seed previews without writes, creates coach accounts, populates both teams, preserves existing data/passwords, and is repeatable");
+
+    const { listPublicPlayers } = await import("@/lib/queries/public-players");
+    const scorePlayers = Array.from({ length: 22 }, (_, i) => ({
+      id: crypto.randomUUID(),
+      fullName: `Score QA ${String(i).padStart(2, "0")}`,
+      registrationNo: `QA-SCORE-${i}`,
+      nisn: String(2000000000 + i),
+      dob: "2014-01-01",
+      position: "ST" as const,
+      ageCategoryId: id.age,
+      clubId: i === 21 ? id.home : id.away,
+      secondClubId: i === 1 ? id.home : null,
+    }));
+    await db.insert(s.players).values(scorePlayers);
+    await db.insert(s.playerStats).values([
+      ...scorePlayers.slice(2, 21).map((player, i) => ({ playerId: player.id, score: i + 2 })),
+      { id: "00000000-0000-4000-8000-000000000001", playerId: scorePlayers[21].id, score: 21 },
+      { id: "ffffffff-ffff-4fff-bfff-ffffffffffff", playerId: scorePlayers[21].id, score: 200 },
+      { playerId: scorePlayers[21].id, tournamentId: id.ku, score: 999 },
+      { playerId: scorePlayers[1].id, tournamentId: id.ku, clubId: id.home, score: 1.24 },
+      { playerId: scorePlayers[1].id, tournamentId: id.ku2, clubId: id.away, score: 0.24 },
+    ]);
+
+    const search = { q: "Score QA" };
+    const byName = await listPublicPlayers(search);
+    assert.deepEqual(byName.rows.map((p) => p.id), scorePlayers.slice(0, 20).map((p) => p.id));
+    const highest = await listPublicPlayers({ ...search, sort: "score", dir: "desc" });
+    const lowest = await listPublicPlayers({ ...search, sort: "score", dir: "asc" });
+    const nextPage = await listPublicPlayers({ ...search, sort: "score", dir: "desc", page: "2" });
+    assert.equal(highest.total, 22);
+    assert.deepEqual(highest.rows.map((p) => p.score), Array.from({ length: 20 }, (_, i) => 21 - i));
+    assert.deepEqual(lowest.rows.map((p) => p.score), [0, 1.5, ...Array.from({ length: 18 }, (_, i) => i + 2)]);
+    assert.deepEqual(nextPage.rows.map((p) => p.score), [1.5, 0]);
+    const club = await listPublicPlayers({ ...search, club: id.home, age: id.age, position: "ST", sort: "score" });
+    assert.deepEqual(club.rows.map((p) => p.score), [21, 1.5]);
+    console.log("✓ Public player scores use career totals, preserve filters and sort before pagination");
+
+    const formulaId = crypto.randomUUID();
+    const legacyWeights = JSON.stringify({ goal: 9, minutesPer90: 7 });
+    await db.insert(s.scoringFormulas).values({ id: formulaId, name: "QA Formula", weights: sql`${legacyWeights}`, isActive: true });
+    const playerId = scorePlayers[0].id;
+    await db.insert(s.playerStats).values([
+      { playerId, minutesPlayed: 30, appearances: 2, goals: 1, score: 77, rating: 8 },
+      { playerId, minutesPlayed: 120, appearances: 2, goals: 1, score: 88, rating: 9, tournamentId: id.ku },
+    ]);
+    const recompute = () => execFileSync(process.execPath, ["--import", "tsx", "scripts/recompute-scores.ts"], { encoding: "utf8" });
+    assert.match(recompute(), /Formulas: 1 of 1 rewritten/);
+    const [formula] = await db.select().from(s.scoringFormulas).where(eq(s.scoringFormulas.id, formulaId));
+    assert.deepEqual(formula.weights, { ...DEFAULT_WEIGHTS, goal: 9 });
+    const rescored = await db.select().from(s.playerStats).where(eq(s.playerStats.playerId, playerId));
+    assert.equal(rescored.length, 2);
+    assert.deepEqual(rescored.map((row) => row.minutesPlayed).sort((a, b) => a - b), [30, 120]);
+    assert.ok(rescored.every((row) => row.appearances === 2 && row.goals === 1 && row.score === 12 && row.rating === 7.4));
+    assert.equal((await listPublicPlayers({ q: scorePlayers[0].registrationNo })).rows[0].score, 12);
+    const rerun = recompute();
+    assert.match(rerun, /Formulas: 0 of 1 rewritten/);
+    assert.match(rerun, /Player stats: 0 of \d+ rows rescored/);
+    console.log("✓ Legacy formula and scores update once without changing playing time or appearances");
   } finally {
     if (created) await admin.query(`DROP DATABASE \`${name}\``);
     await admin.end();

@@ -12,6 +12,7 @@ import {
   tournaments,
 } from "@/lib/db/schema";
 import { computeRating, computeScore } from "@/lib/scoring";
+import { lockActiveFormulaWeights } from "@/lib/formula-scores";
 import { DEFAULT_MATCH_MINUTES } from "@/lib/match-clock";
 import {
   LINE_COUNTERS,
@@ -107,21 +108,10 @@ async function bumpStatRow(
   for (const f of LINE_COUNTERS) next[f] = Math.max(0, (row?.[f] ?? 0) + a.delta[f]);
   if (!row && LINE_COUNTERS.every((f) => next[f] === 0)) return; // nothing to record
 
-  const scorable = {
-    goals: next.goals,
-    assists: next.assists,
-    shotsOnTarget: next.shotsOnTarget,
-    shotsOffTarget: next.shotsOffTarget,
-    interceptions: next.interceptions,
-    saves: next.saves,
-    yellowCards: next.yellowCards,
-    redCards: next.redCards,
-    minutesPlayed: next.minutesPlayed,
-  };
   const values = {
     ...next,
-    score: computeScore(scorable, a.weights),
-    rating: computeRating(scorable, next.appearances || 1, a.weights),
+    score: computeScore(next, a.weights),
+    rating: computeRating(next, next.appearances || 1, a.weights),
     // keep the first club a tournament row was attributed to; only fill a gap
     clubId: a.tournamentId ? (row?.clubId ?? a.clubId) : null,
     updatedAt: new Date(),
@@ -146,8 +136,9 @@ async function bumpStatRow(
  * nothing, and amending after an event was voided really takes it back.
  * Everything runs in one transaction, with the match row locked.
  */
-export async function syncMatchStats(matchId: string, weights: FormulaWeights) {
+export async function syncMatchStats(matchId: string, formulaWeights?: FormulaWeights) {
   return db.transaction(async (tx) => {
+    const weights = formulaWeights ?? await lockActiveFormulaWeights(tx);
     const [m] = await tx.select().from(matches).where(eq(matches.id, matchId)).for("update");
     if (!m) return { players: 0 };
 

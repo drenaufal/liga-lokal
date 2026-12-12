@@ -415,19 +415,23 @@ ok(matchCounts.all === 6 && matchCounts.upcoming === 2 && matchCounts.live === 2
 ok(hrefWith("/kompetisi", { q: "abc", status: undefined }, { status: "all" }) === "/kompetisi?q=abc&status=all" && hrefWith("/kompetisi", { q: "abc", status: "all" }, { status: null }) === "/kompetisi?q=abc" && hrefWith("/kompetisi", {}, {}) === "/kompetisi", "chip links keep the other filters and drop a cleared one");
 
 console.log("\n[scoring formula]");
-const stat = { goals: 2, assists: 1, shotsOnTarget: 3, shotsOffTarget: 4, interceptions: 5, saves: 4, yellowCards: 1, redCards: 0, minutesPlayed: 180 };
-// 2·6 + 1·4 + 3·0.8 + 4·0.1 + 5·1 + 4·1.5 − 1·1.5 + (180/90)·1.5 = 12 + 4 + 2.4 + 0.4 + 5 + 6 − 1.5 + 3
-ok(computeScore(stat, DEFAULT_WEIGHTS) === 31.3, "the score adds every match button, saves and playing time included");
-ok(computeScore({ ...stat, minutesPlayed: 0 }, DEFAULT_WEIGHTS) === 28.3, "playing time is part of the formula (minutes / 90 × weight)");
+const stat = { goals: 2, assists: 1, shotsOnTarget: 3, shotsOffTarget: 4, interceptions: 5, saves: 4, yellowCards: 1, redCards: 0, appearances: 2, minutesPlayed: 180 };
+// 2·6 + 1·4 + 3·0.8 + 4·0.1 + 5·1 + 4·1.5 − 1·1.5 + 2·1.5 = 31.3
+ok(computeScore(stat) === 31.3, "the score includes match events, saves and appearances");
+const shorterStat = { ...stat, minutesPlayed: 7 };
+ok(computeScore(shorterStat) === computeScore(stat), "playing time does not alter the score");
+ok(computeScore({ ...stat, appearances: 1 }) === 29.8 && computeScore({ ...stat, appearances: 0 }) === 28.3, "each appearance adds exactly the configured weight");
+ok(computeScore(stat, { ...DEFAULT_WEIGHTS, appearance: 0 }) === 28.3, "the appearance weight can be turned off");
 ok(computeScore(stat, { ...DEFAULT_WEIGHTS, save: 0 }) === 25.3 && computeScore({ ...stat, saves: 0 }, DEFAULT_WEIGHTS) === 25.3, "the save weight scales with the keeper's saves");
-ok(WEIGHT_KEYS.join() === "goal,assist,shotOn,shotOff,interception,save,yellowCard,redCard,minutesPer90", "one weight per match button, plus saves and minutes / 90");
+ok(WEIGHT_KEYS.join() === "goal,assist,shotOn,shotOff,interception,save,yellowCard,redCard,appearance", "one weight per match button, plus saves and appearances");
 ok(QUICK_TYPES.every((type) => ({ goal: "goal", assist: "assist", shot_on: "shotOn", shot_off: "shotOff", interception: "interception", red_card: "redCard", yellow_card: "yellowCard" } as Record<string, string>)[type] in DEFAULT_WEIGHTS), "every quick-record button on the match page has a weight");
 const oldFormula = normalizeWeights({ goal: 9, assist: 6, save: 1, tackle: 0.8, cleanSheet: 4, keyPass: 1.4, duelWon: 0.4, motm: 5, yellowCard: -2, redCard: -6, minutesPer90: 2, interception: "x" });
-ok(oldFormula.goal === 9 && oldFormula.assist === 6 && oldFormula.yellowCard === -2 && oldFormula.minutesPer90 === 2, "a formula saved by an older version keeps the weights it shares with the new one");
+ok(oldFormula.goal === 9 && oldFormula.assist === 6 && oldFormula.yellowCard === -2 && oldFormula.appearance === 1.5 && !("minutesPer90" in oldFormula), "legacy formulas keep shared weights and get the default appearance weight");
 ok(oldFormula.shotOn === DEFAULT_WEIGHTS.shotOn && oldFormula.shotOff === DEFAULT_WEIGHTS.shotOff && oldFormula.interception === DEFAULT_WEIGHTS.interception, "missing or non-numeric weights fall back to the defaults");
 ok(oldFormula.save === 1 && !("motm" in oldFormula) && !("tackle" in oldFormula) && WEIGHT_KEYS.every((k) => Number.isFinite(computeScore(stat, normalizeWeights({ [k]: undefined })))), "retired weights are dropped and a score is never NaN");
 ok(JSON.stringify(normalizeWeights(null)) === JSON.stringify(DEFAULT_WEIGHTS) && normalizeWeights({ goal: 99 }).goal === 12, "no weights means the defaults, and a weight stays inside its slider range");
-ok(weightsFromInput({ goal: 6, shotOff: -9, bogus: 1 }).shotOff === -2 && weightsFromInput({}).goal === 0, "saved weights are clamped to their range and missing ones become 0");
+ok(weightsFromInput({ goal: 6, shotOff: -9, bogus: 1 }).shotOff === -2 && weightsFromInput({}).goal === 0, "saved event weights are clamped and missing ones become 0");
+ok(weightsFromInput({ minutesPer90: 7 }).appearance === 1.5 && weightsFromInput({ appearance: 0 }).appearance === 0 && weightsFromInput({ appearance: 9 }).appearance === 8, "the saved appearance weight uses its default when omitted and supports the whole slider range");
 
 console.log("\n[club scope]");
 ok(coachClubIds({ clubId: "a", secondClubId: "b" }).join() === "a,b" && coachClubIds({ clubId: "a", secondClubId: "a" }).join() === "a" && coachClubIds({ clubId: null, secondClubId: "b" }).join() === "b" && coachClubIds({}).length === 0, "a coach has up to two SSB, primary first, without repeats or gaps");

@@ -273,6 +273,7 @@ recharts + SVG kustom · unggahan berkas di database · Google Gemini (opsional)
 | `npm run db:seed` | Reset + isi ulang seluruh data contoh (hanya lokal; menolak berjalan di produksi / database non-lokal) |
 | `npm run db:copy-from-neon` | **Dinonaktifkan** — skema berubah (13 posisi, NISN wajib, klub kedua). Pindahkan data dengan `mysqldump` + impor SQL |
 | `npm run db:studio` | Drizzle Studio |
+| `npm run db:recompute-scores` | Perbarui bobot formula tersimpan dan hitung ulang skor serta rating karier/per KU. Jalankan sekali saat merilis perubahan bobot Menit / 90 menjadi Penampilan, sebelum pencatatan hasil dibuka kembali. |
 | `npm run typecheck` | `tsc --noEmit` |
 | `npm run check:i18n` | Periksa katalog terjemahan (teks ganda, placeholder, bentuk jamak) |
 | `npm run test:security` | Uji keamanan: path `next` aman, pembatas login, CSP, cek env produksi, penjaga seed, tidak ada kredensial demo di bundle klien |

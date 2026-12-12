@@ -5,20 +5,13 @@ import {
   matches,
   playerBadges,
   playerStats,
-  scoringFormulas,
   tournaments,
   type FormulaWeights,
 } from "@/lib/db/schema";
 import { COUNTER_FIELDS } from "@/lib/player-stats";
-import { computeRating, computeScore, normalizeWeights } from "@/lib/scoring";
+import { computeRating, computeScore } from "@/lib/scoring";
 
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
-
-/** The active scoring formula's weights (falls back to the defaults). */
-export async function activeFormulaWeights(): Promise<FormulaWeights> {
-  const formula = await db.query.scoringFormulas.findFirst({ where: eq(scoringFormulas.isActive, true) });
-  return normalizeWeights(formula?.weights);
-}
 
 /**
  * Deletes one KU with everything inside it. Before it goes, its numbers are

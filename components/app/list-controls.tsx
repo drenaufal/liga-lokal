@@ -235,16 +235,18 @@ export function SortHeader({
   children,
   className,
   align = "left",
+  initialDirection = "asc",
 }: {
   field: string;
   children: React.ReactNode;
   className?: string;
   align?: "left" | "right" | "center";
+  initialDirection?: "asc" | "desc";
 }) {
   const params = useSearchParams();
   const update = useUpdateParams();
   const activeField = params.get("sort");
-  const dir = params.get("dir") ?? "asc";
+  const dir = params.get("dir") ?? initialDirection;
   const active = activeField === field;
   return (
     <button
@@ -252,7 +254,7 @@ export function SortHeader({
         update(
           {
             sort: field,
-            dir: active && dir === "asc" ? "desc" : "asc",
+            dir: active ? (dir === "asc" ? "desc" : "asc") : initialDirection,
           },
           false,
         )

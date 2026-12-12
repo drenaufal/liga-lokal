@@ -11,7 +11,6 @@ import {
   matchDspSubmissions,
   matchLineups,
   matches,
-  scoringFormulas,
   standings,
   tournamentTeams,
 } from "@/lib/db/schema";
@@ -38,7 +37,6 @@ import {
   computeStandings,
   type MatchResultInput,
 } from "@/lib/standings";
-import { normalizeWeights } from "@/lib/scoring";
 import {
   clockCap,
   halfOf,
@@ -457,12 +455,6 @@ export async function voidEvent(formData: FormData) {
 
 /* ── Hasil & statistik ──────────────────────────────────────────────────── */
 
-async function activeWeights() {
-  const f = await db.query.scoringFormulas.findFirst({
-    where: eq(scoringFormulas.isActive, true),
-  });
-  return normalizeWeights(f?.weights);
-}
 
 async function recomputeTournamentStandings(tournamentId: string) {
   const t = await db.query.tournaments.findFirst({
@@ -547,7 +539,7 @@ export async function confirmResult(formData: FormData): Promise<CupOutcome> {
   }
 
   // Idempotent: confirming again only applies what changed since last time.
-  await syncMatchStats(id, await activeWeights());
+  await syncMatchStats(id);
 
   await db
     .update(matches)
@@ -618,7 +610,7 @@ export async function amendResult(formData: FormData): Promise<CupOutcome> {
 
   // Scoreline from the current events, then only the difference in player stats.
   await recomputeMatchScore(id);
-  await syncMatchStats(id, await activeWeights());
+  await syncMatchStats(id);
 
   await db
     .update(matches)

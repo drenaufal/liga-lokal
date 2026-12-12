@@ -1,7 +1,7 @@
 /** intelligence */
 export const intelligence = {
-  "Bobot mengikuti tombol pencatatan di halaman pertandingan, ditambah penyelamatan kiper (dihitung otomatis) dan waktu bermain (menit / 90).":
-    "Weights follow the recording buttons on the match page, plus the keeper's saves (counted automatically) and playing time (minutes / 90).",
+  "Skor dihitung dari kejadian pertandingan, penyelamatan kiper otomatis, dan jumlah penampilan. Starter dan cadangan yang masuk masing-masing mendapat satu penampilan.":
+    "Scores use match events, automatically counted goalkeeper saves, and appearances. Starters and substitutes who come on each get one appearance.",
   "Kreator Serangan": "Playmaker",
   "Sarung Tangan Emas": "Golden Glove",
   "Pemain Terbaik Turnamen": "Tournament MVP",
