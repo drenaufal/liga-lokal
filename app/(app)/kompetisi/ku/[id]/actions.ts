@@ -31,7 +31,8 @@ import {
   type ScheduleContext,
 } from "@/lib/schedule-import";
 import { checkManualMatch } from "@/lib/match-schedule";
-import { activeFormulaWeights, purgeKu } from "@/lib/ku-delete";
+import { purgeKu } from "@/lib/ku-delete";
+import { lockActiveFormulaWeights } from "@/lib/formula-scores";
 import { getTournamentBase, getTournamentImpact } from "@/lib/queries/competition";
 import { insertReturning } from "@/lib/db/returning";
 import { getT, getSafeT } from "@/lib/i18n/server";
@@ -575,8 +576,10 @@ export async function deleteTournament(formData: FormData) {
   if (impact.live > 0)
     throw new Error(t("Ada {n} pertandingan yang sedang berlangsung. Akhiri dahulu sebelum menghapus KU.", { n: impact.live }));
 
-  const weights = await activeFormulaWeights();
-  await db.transaction((tx) => purgeKu(tx, id, weights));
+  await db.transaction(async (tx) => {
+    const weights = await lockActiveFormulaWeights(tx);
+    await purgeKu(tx, id, weights);
+  });
 
   await recordAudit({
     actorId: user.id,
