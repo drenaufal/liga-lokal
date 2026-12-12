@@ -76,7 +76,7 @@ export async function listPublicPlayers(params: PublicPlayerListParams) {
   const sortByScore = params.sort === "score";
   const sortCol =
     params.sort === "club" ? clubs.name : params.sort === "age" ? ageCategories.birthYearFrom : players.fullName;
-  const dir = params.dir === "desc" ? desc : asc;
+  const dir = (params.dir ?? (sortByScore ? "desc" : "asc")) === "desc" ? desc : asc;
 
   const [rows, totalRes] = await Promise.all([
     db
@@ -95,6 +95,7 @@ export async function listPublicPlayers(params: PublicPlayerListParams) {
         secondClubName: sc.name,
         secondClubShort: sc.shortName,
         ageYear: ageCategories.birthYearFrom,
+        score: careerScore,
       })
       .from(players)
       .leftJoin(clubs, eq(clubs.id, players.clubId))
