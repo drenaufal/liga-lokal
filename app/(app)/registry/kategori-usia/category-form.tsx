@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Input, Select, Field, Textarea } from "@/components/ui/input";
 import { rich } from "@/lib/i18n/rich";
 import { useT } from "@/lib/i18n/client";
+import { AGE_CATEGORY_TOLERANCE_YEARS, minimumCategoryBirthYear } from "@/lib/player-age-category";
 
 export function CategoryForm({
   categoryId,
@@ -30,6 +31,7 @@ export function CategoryForm({
   const [half, setHalf] = React.useState(Number(val("halfDuration")));
   const year = new Date().getFullYear();
   const ageOk = maxAge >= MIN_CATEGORY_AGE && maxAge <= MAX_CATEGORY_AGE;
+  const minimumBirthYear = ageOk ? minimumCategoryBirthYear(year - maxAge) : null;
 
   return (
     <form action={formAction} className="space-y-6">
@@ -56,9 +58,9 @@ export function CategoryForm({
           />
         </Field>
         <p className="rounded-lg border border-line-soft bg-surface-2/40 px-3 py-2 text-[11px] text-ink-muted sm:col-span-2">
-          {ageOk ? (
+          {minimumBirthYear !== null ? (
             <>
-              {rich(t("Pemain kelahiran <b>{year}</b> atau setelahnya (usia ≤ {age} tahun) boleh bermain di kategori ini (acuan musim {season}).", { year: year - maxAge, age: maxAge, season: year }), {
+              {rich(t("Untuk musim {season}, pemain kelahiran <b>{year}</b> atau setelahnya bisa dipilih di Registry, termasuk toleransi {n} tahun.", { year: minimumBirthYear, season: year, n: AGE_CATEGORY_TOLERANCE_YEARS }), {
                 b: (c) => <strong className="text-ink">{c}</strong>,
               })}
             </>

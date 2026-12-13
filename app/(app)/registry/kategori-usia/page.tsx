@@ -13,6 +13,7 @@ import { DeleteCategoryButton } from "./delete-category";
 import { MAX_CATEGORY_AGE } from "./shared";
 import { categoryLabel } from "@/lib/ku";
 import { getI18n } from "@/lib/i18n/server";
+import { minimumCategoryBirthYear } from "@/lib/player-age-category";
 
 export async function generateMetadata(): Promise<Metadata> {
   const { t } = await getI18n();
@@ -53,6 +54,7 @@ export default async function AgeCategoriesPage() {
       ) : (
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
           {cats.map(({ category: c, players, tournaments }) => {
+            const minimumBirthYear = minimumCategoryBirthYear(c.birthYearFrom);
             const inUse = [players && t("{n} pemain", { n: players }), tournaments && t("{n} KU turnamen", { n: tournaments })]
               .filter(Boolean)
               .join(` ${t("dan")} `);
@@ -65,7 +67,9 @@ export default async function AgeCategoriesPage() {
                       <span className="truncate">{categoryLabel(t, c.label)}</span>
                     </CardTitle>
                     <span className="mt-1 block text-[11px] text-ink-muted">
-                      {t("Usia maks. {age} · lahir {year} atau setelahnya", { age: c.maxAge, year: c.birthYearFrom ?? "—" })}
+                      {minimumBirthYear === null
+                        ? t("Usia acuan {age} · semua tahun lahir bisa dipilih di Registry", { age: c.maxAge })
+                        : t("Usia acuan {age} · lahir {year} atau setelahnya bisa dipilih di Registry", { age: c.maxAge, year: minimumBirthYear })}
                     </span>
                   </div>
                   {(canEdit || canDelete) && (
