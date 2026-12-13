@@ -15,6 +15,7 @@ import { insertReturning } from "@/lib/db/returning";
 import { PLAYER_POSITIONS } from "@/lib/positions";
 import { duplicateKeyOf, nextRegistrationNumbers } from "@/lib/registration";
 import { DOCUMENT_KEYS } from "@/lib/player-documents";
+import { playerBirthYear, unmetCategoryBirthYear } from "@/lib/player-age-category";
 import { getPlayerDeleteImpact } from "@/lib/queries/registry";
 import { inClubScope } from "@/lib/club-scope";
 import type { TFunction } from "@/lib/i18n/translate";
@@ -69,7 +70,7 @@ const makePlayerSchema = (t: TFunction) =>
       .string()
       .trim()
       .regex(/^\d{10}$/, t("NISN wajib diisi — 10 digit angka")),
-    dob: z.string().min(1, t("Tanggal lahir wajib diisi")),
+    dob: z.string().min(1, t("Tanggal lahir wajib diisi")).pipe(z.iso.date(t("Tanggal lahir harus format YYYY-MM-DD"))),
     birthPlace: z.string().trim().optional(),
     position: z.enum(PLAYER_POSITIONS, t("Pilih posisi")),
     foot: z.enum(["left", "right", "both"], t("Pilih kaki dominan")).default("right"),
@@ -135,18 +136,15 @@ async function nisnTaken(t: TFunction, nisn: string | null, exceptId?: string) {
   return hit ? t("NISN sudah terdaftar atas nama {name} ({reg})", { name: hit.fullName, reg: hit.registrationNo }) : null;
 }
 
-/** A player may be placed in his own age category or an older one, never in a younger one. */
-async function ageCategoryTooYoung(t: TFunction, ageCategoryId: string | null, dob: string) {
-  const year = /^\d{4}-/.test(dob) ? Number(dob.slice(0, 4)) : null;
-  if (!ageCategoryId || !year) return null;
+async function validateAgeCategory(t: TFunction, ageCategoryId: string | null, dob: string) {
+  if (!ageCategoryId) return null;
   const cat = await db.query.ageCategories.findFirst({
     where: eq(ageCategories.id, ageCategoryId),
     columns: { code: true, birthYearFrom: true },
   });
   if (!cat) return t("Kategori usia tidak ditemukan");
-  if (cat.birthYearFrom != null && year < cat.birthYearFrom)
-    return t("{code} hanya untuk kelahiran {from} ke atas — pilih kategori lain.", { code: cat.code, from: cat.birthYearFrom });
-  return null;
+  const from = unmetCategoryBirthYear(playerBirthYear(dob), cat.birthYearFrom);
+  return from === null ? null : t("{code} hanya untuk kelahiran {from} ke atas — pilih kategori lain.", { code: cat.code, from });
 }
 
 /** Two requests can pass the check above together; the unique index then rejects the second. */
@@ -177,7 +175,7 @@ export async function createPlayer(
   const row = toRow(parsed.data);
   const taken = await nisnTaken(t, row.nisn);
   if (taken) return formError(t, { nisn: taken }, formData);
-  const ageError = await ageCategoryTooYoung(t, row.ageCategoryId, row.dob);
+  const ageError = await validateAgeCategory(t, row.ageCategoryId, row.dob);
   if (ageError) return formError(t, { ageCategoryId: ageError }, formData);
 
   // The registration number comes from the highest one in use; if another request
@@ -232,7 +230,7 @@ export async function updatePlayer(
   const row = toRow(parsed.data);
   const taken = await nisnTaken(t, row.nisn, id);
   if (taken) return formError(t, { nisn: taken }, formData);
-  const ageError = await ageCategoryTooYoung(t, row.ageCategoryId, row.dob);
+  const ageError = await validateAgeCategory(t, row.ageCategoryId, row.dob);
   if (ageError) return formError(t, { ageCategoryId: ageError }, formData);
 
   try {

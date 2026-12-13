@@ -44,6 +44,7 @@ import { buildTallies } from "@/lib/match-tally";
 import { withAutomaticSaves } from "@/lib/automatic-saves";
 
 import { RADAR_AXES, radarValues } from "@/lib/player-metrics";
+import { playerBirthYear, suggestAgeCategory, unmetCategoryBirthYear } from "@/lib/player-age-category";
 
 import { parsePlayerFilters, pageWindow, queryHref, sortPlayerRows } from "@/lib/intelligence-filters";
 
@@ -52,6 +53,17 @@ const ok = (cond: unknown, label: string) => {
   if (!cond) failures++;
   console.log(`${cond ? "  ✓" : "  ✗ FAIL"} ${label}`);
 };
+
+console.log("\n[player age categories]");
+const ku12 = { code: "KU-12", birthYearFrom: 2014 };
+const ku14 = { code: "KU-14", birthYearFrom: 2012 };
+const ku16 = { code: "KU-16", birthYearFrom: 2010 };
+ok([2012, 2013, 2014, 2015].every((year) => unmetCategoryBirthYear(year, ku12.birthYearFrom) === null), "KU-12 accepts the standard cutoff and up to two years older");
+ok(unmetCategoryBirthYear(playerBirthYear("2011-12-31"), ku12.birthYearFrom) === 2012, "three years older is rejected and reports the effective cutoff");
+ok(unmetCategoryBirthYear(playerBirthYear("2012-01-01"), ku12.birthYearFrom) === null, "the first day of the effective birth year is eligible");
+ok(unmetCategoryBirthYear(2011, null) === null && unmetCategoryBirthYear(null, ku12.birthYearFrom) === null, "a missing cutoff or pending birth date does not block an option");
+ok(suggestAgeCategory([ku12, ku16, ku14], 2012) === ku14, "the suggestion picks the youngest category within the standard cutoff");
+ok(suggestAgeCategory([ku12], 2012) === undefined, "a category that only fits the tolerance is available for manual selection");
 
 console.log("\n[radar match counters]");
 const radar = radarValues({ goals: 3, assists: 2, shotsOnTarget: 7, saves: 1, interceptions: 4, shotsOffTarget: 5, redCards: 1, yellowCards: 2, minutesPlayed: 60 });

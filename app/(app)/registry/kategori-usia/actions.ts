@@ -39,8 +39,7 @@ const makeCategorySchema = (t: TFunction) => z
 type CategoryInput = z.infer<ReturnType<typeof makeCategorySchema>>;
 
 function toRow(v: CategoryInput) {
-  // Eligibility is by birth year, relative to the current season year: a player
-  // born in `birthYearFrom` or later (age ≤ maxAge) may play in the category.
+  // Store the season's standard birth-year cutoff before the assignment tolerance.
   const year = new Date().getFullYear();
   return {
     code: v.code,
