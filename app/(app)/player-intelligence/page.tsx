@@ -100,16 +100,16 @@ export default async function RadarPage({
 
             <Card>
               <CardHeader>
-                <CardTitle>{t("Statistik per 90 Menit")}</CardTitle>
+                <CardTitle>{t("Statistik")}</CardTitle>
                 <span className="text-[11px] text-ink-muted">
                   {t("Dibanding {n} pemain {line} {age}", { n: peers.length, line: t.dyn(LINE_LABEL[positionLine(row.position)]), age: row.ageCode ?? "" })}
                 </span>
               </CardHeader>
               <CardContent className="space-y-3">
                 {[
-                  [t("Gol / 90"), p90.goals, peers.map((x) => (x.minutesPlayed ? (x.goals / x.minutesPlayed) * 90 : 0))],
-                  [t("Assist / 90"), p90.assists, peers.map((x) => (x.minutesPlayed ? (x.assists / x.minutesPlayed) * 90 : 0))],
-                  [t("Penyelamatan / 90"), p90.saves, peers.map((x) => (x.minutesPlayed ? (x.saves / x.minutesPlayed) * 90 : 0))],
+                  [t("Gol"), p90.goals, peers.map((x) => (x.minutesPlayed ? (x.goals / x.minutesPlayed) * 90 : 0))],
+                  [t("Assist"), p90.assists, peers.map((x) => (x.minutesPlayed ? (x.assists / x.minutesPlayed) * 90 : 0))],
+                  [t("Penyelamatan"), p90.saves, peers.map((x) => (x.minutesPlayed ? (x.saves / x.minutesPlayed) * 90 : 0))],
                 ].map(([label, value, pool]) => {
                   const fill = share(value as number, pool as number[]);
                   return (
