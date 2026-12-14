@@ -18,6 +18,7 @@ import {
 } from "drizzle-orm/mysql-core";
 import { PLAYER_POSITIONS } from "../positions";
 import type { PrintLayout } from "../print/layout";
+import type { DspLayout } from "../print/dsp";
 
 /* ═══════════════════════ Column helpers (MariaDB) ══════════════════════ */
 
@@ -952,6 +953,27 @@ export const printTemplates = mysqlTable(
     updatedAt: timestamp("updated_at").default(NOW).notNull(),
   },
   (t) => [uniqueIndex("print_template_idx").on(t.competitionId, t.kind)],
+);
+
+/** A club shares both layouts across the competition's age groups. The image is private to its coaches. */
+export const dspPrintTemplates = mysqlTable(
+  "dsp_print_templates",
+  {
+    id: id(),
+    clubId: uuid("club_id").notNull().references(() => clubs.id, { onDelete: "cascade" }),
+    competitionId: uuid("competition_id").notNull().references(() => competitions.id, { onDelete: "cascade" }),
+    builtinLayout: json("builtin_layout").$type<DspLayout>(),
+    customLayout: json("custom_layout").$type<DspLayout>(),
+    imageId: uuid("image_id"),
+    imageData: longtext("image_data"),
+    mimeType: varchar("mime_type", { length: 32 }),
+    width: int("width"),
+    height: int("height"),
+    updatedBy: uuid("updated_by").references(() => users.id, { onDelete: "set null" }),
+    createdAt: timestamp("created_at").default(NOW).notNull(),
+    updatedAt: timestamp("updated_at").default(NOW).notNull(),
+  },
+  (t) => [uniqueIndex("dsp_print_club_competition_idx").on(t.clubId, t.competitionId)],
 );
 
 /* ═══════════════════════════ Articles ═════════════════════════════ */

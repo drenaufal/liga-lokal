@@ -30,6 +30,13 @@ export const PRINT_FIELD_KEYS = [
   "competition",
   "season",
   "date",
+  "kickoff",
+  "round",
+  "venue",
+  "opponent",
+  "headCoach",
+  "starter",
+  "substitute",
 ] as const;
 export type PrintFieldKey = (typeof PRINT_FIELD_KEYS)[number];
 
@@ -52,6 +59,13 @@ export const FIELD_LABEL: Record<PrintFieldKey, MessageId> = {
   competition: msg("Turnamen"),
   season: msg("Musim"),
   date: msg("Tanggal terbit"),
+  kickoff: msg("Tanggal dan jam"),
+  round: msg("Pekan"),
+  venue: msg("Lapangan::jenis"),
+  opponent: msg("Lawan Match 1"),
+  headCoach: msg("Pelatih Kepala"),
+  starter: msg("Pemain inti"),
+  substitute: msg("Cadangan"),
 };
 
 /** The app's own typefaces: display = Anton, sans = Poppins, headline = Bebas Neue. */
@@ -87,6 +101,8 @@ export type PrintLayout = {
   fields: PrintTextField[];
   /** Name tags only. */
   photo: PrintPhotoBox | null;
+  /** DSP only. The first row's fields are repeated down the sheet. */
+  table?: { capacity: number; spacing: number; calibrated: boolean };
 };
 
 const NAVY = "#0b1d51";
@@ -155,7 +171,7 @@ export function defaultLayout(kind: PrintKind): PrintLayout {
 }
 
 const unit = z.number().finite().min(0).max(1);
-const fieldSchema = z.object({
+export const fieldSchema = z.object({
   key: z.enum(PRINT_FIELD_KEYS),
   visible: z.boolean(),
   x: unit,
@@ -206,6 +222,9 @@ export function pageSizePt(layout: PrintLayout, width: number, height: number) {
   return { width: w, height: w * (height / width) };
 }
 
+export type PrintValues = Partial<Record<PrintFieldKey, string>>;
+export type PrintContent = { values: PrintValues; rows?: PrintValues[]; photoUrl?: string | null };
+
 /** One person on a sheet: the ready-to-print text of every value, and a photo for name tags. */
 export type PrintRecord = {
   id: string;
@@ -214,7 +233,7 @@ export type PrintRecord = {
   /** Shown in the list under the name (KU, position or coaching role). */
   detail: string;
   photoUrl: string | null;
-  values: Partial<Record<PrintFieldKey, string>>;
+  values: PrintValues;
 };
 
 /** The text a field prints for a record ("-" when the value is unknown). */

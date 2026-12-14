@@ -35,6 +35,8 @@ export const rbac = {
   "Membuka menu DSP": "Open the DSP menu",
   "Halaman Daftar Susunan Pemain per pertandingan.": "The squad list (DSP) page for each match.",
   "Mengirim / merevisi DSP": "Submit / revise a DSP",
+  "Mencetak DSP": "Print a DSP",
+  "Mencetak DSP, mengunduh PDF, dan mengelola template sesuai cakupan SSB dan turnamen.": "Print DSPs, download PDFs and manage templates for clubs and competitions within your scope.",
   "Menyimpan susunan pemain. Untuk akun yang terhubung ke sebuah SSB, DSP berlaku untuk SSB tersebut.": "Saves the squad. For an account linked to a club (SSB), the DSP applies to that club.",
   "Mengisi DSP untuk SSB mana pun": "Fill in a DSP for any club",
   "Cakupan Data SSB": "Club Data Scope",

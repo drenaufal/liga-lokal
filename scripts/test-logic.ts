@@ -37,6 +37,7 @@ import { QUICK_TYPES, TEAM_COUNTER_TYPES, buildTeamCounts, possessionFromPasses 
 import { inCompetitionScope } from "@/lib/competition-scope";
 import { KIND_FIELDS, PRINT_KINDS, ageOn, defaultLayout, fieldText, normalizeLayout, pageSizePt, printFileName, printLayoutSchema } from "@/lib/print/layout";
 import { coverCrop, overlaySize } from "@/lib/print/render";
+import { defaultDspLayout, dspCells, dspFits, dspRows, parseDspLayout } from "@/lib/print/dsp";
 import { createT } from "@/lib/i18n/translate";
 import { buildMatchStatistics, buildPossession } from "@/lib/match-statistics";
 import { participationAt, assertPlaying, assertSubstitution, assertParticipationHistory, type ParticipationLineup } from "@/lib/match-participation";
@@ -476,6 +477,26 @@ ok(Math.abs(crop.sw / crop.sh - 0.75) < 1e-9 && crop.sy === 0 && crop.sx > 0, "a
 ok(Math.abs(coverCrop(600, 1200, 300, 300).sy - 180) < 1e-9, "a tall photo keeps its upper part (faces), not the middle");
 ok(ageOn("2014-03-12", new Date("2026-03-11T12:00:00+07:00")) === 11 && ageOn("2014-03-12", new Date("2026-03-12T00:30:00+07:00")) === 12, "age counts whole years on WIB calendar days");
 ok(printFileName("name-tag", "CRF", "Liga Pelajar Jabodetabek 2026") === "name-tag-crf-liga-pelajar-jabodetabek-2026.pdf" && printFileName() === "cetak.pdf", "PDF file names are plain and safe");
+
+console.log("\n[DSP print]");
+const dspLayout = defaultDspLayout(true);
+const dspLineup = dspRows([
+  { name: "C", position: "GK", shirtNumber: 1, role: "substitute" },
+  { name: "D", position: "CB", shirtNumber: null, role: "starter" },
+  { name: "B", position: "CMF", shirtNumber: 7, role: "starter" },
+  { name: "A", position: "ST", shirtNumber: 7, role: "starter" },
+]);
+ok(dspLineup.map((p) => p.name).join() === "A,B,D,C", "starters first, then shirt number and name, missing numbers last");
+ok(dspLineup.every((p, i) => i === 3 ? p.substitute && !p.starter : p.starter && !p.substitute), "each row has one checkmark");
+const dspSheet = (count: number) => ({ id: "test", values: {}, rows: Array.from({ length: count }, (_, i) => dspLineup[i % 4]) });
+const cells = dspCells(dspLayout.fields, dspLayout.table, {}, dspSheet(18).rows);
+ok(cells.length === 54 && Math.round(cells.filter((c) => c.field.key === "name")[17].field.y * 1498) === 1131, "18 aligned rows and blank unknown header fields");
+ok(dspFits(dspSheet(18), dspLayout) && [0, 19, 20].every((n) => !dspFits(dspSheet(n), dspLayout)), "built-in DSP requires 1 to 18 players");
+const customDsp = defaultDspLayout(false);
+customDsp.table.capacity = 20;
+ok(!parseDspLayout(customDsp, true) && parseDspLayout(customDsp, false) && dspFits(dspSheet(20), customDsp), "only a custom layout can accommodate 20 players");
+customDsp.table.spacing = 0.1;
+ok(!parseDspLayout(customDsp, false), "reject a table running off the page");
 
 console.log("\n[open pages]");
 const compId = "6a056fc0-90ef-4395-83f6-ea77c87c0d73";
