@@ -17,9 +17,10 @@ import {
   type PrintKind,
   type PrintLayout,
   type PrintPhotoBox,
-  type PrintRecord,
+  type PrintContent,
   type PrintTextField,
 } from "@/lib/print/layout";
+import { defaultDspLayout, parseDspLayout } from "@/lib/print/dsp";
 import { PrintPreview } from "./print-preview";
 import { saveTemplateLayout } from "./actions";
 
@@ -34,19 +35,17 @@ const round = (v: number) => Math.round(v * 10000) / 10000;
  * move the selected one with the arrow keys (Shift = bigger steps); the panel sets its font, size,
  * colour and alignment. The preview is drawn by the PDF renderer itself.
  */
-export function TemplateEditor({
-  kind,
-  competitionId,
-  template,
-  sample,
-  onDone,
-}: {
-  kind: PrintKind;
-  competitionId: string;
+type EditorProps = {
   template: { imageUrl: string; width: number; height: number; layout: PrintLayout };
-  sample: PrintRecord;
+  sample: PrintContent;
   onDone: () => void;
-}) {
+} & (
+  | { kind: PrintKind; competitionId: string }
+  | { kind: "dsp"; builtin: boolean; onSave: (layout: PrintLayout) => Promise<void> }
+);
+
+export function TemplateEditor(props: EditorProps) {
+  const { template, sample, onDone } = props;
   const t = useT();
   const router = useRouter();
   const [layout, setLayout] = React.useState<PrintLayout>(template.layout);
@@ -59,6 +58,10 @@ export function TemplateEditor({
     setLayout((l) => ({ ...l, fields: l.fields.map((f) => (f.key === key ? { ...f, ...patch } : f)) }));
   const setPhoto = (patch: Partial<PrintPhotoBox>) => setLayout((l) => (l.photo ? { ...l, photo: { ...l.photo, ...patch } } : l));
   const heightMm = Math.round(layout.widthMm * (template.height / template.width));
+  const table = layout.table;
+  const invalidTable = props.kind === "dsp" && !parseDspLayout(layout, props.builtin);
+  const setTable = (patch: Partial<NonNullable<PrintLayout["table"]>>) =>
+    setLayout((current) => current.table ? { ...current, table: { ...current.table, ...patch } } : current);
 
   const begin = (e: React.PointerEvent<HTMLElement>, key: Selected, mode: Drag["mode"]) => {
     e.preventDefault();
@@ -101,7 +104,8 @@ export function TemplateEditor({
   const save = () =>
     start(async () => {
       try {
-        await saveTemplateLayout({ competitionId, kind, layout });
+        if (props.kind === "dsp") await props.onSave(layout);
+        else await saveTemplateLayout({ competitionId: props.competitionId, kind: props.kind, layout });
         toast.success(t("Tata letak disimpan"));
         router.refresh();
         onDone();
@@ -112,7 +116,7 @@ export function TemplateEditor({
 
   return (
     <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_19rem]">
-      <div className="mx-auto w-full" style={{ maxWidth: `min(100%, calc(70dvh * ${template.width / template.height}))` }}>
+      <div className="mx-auto w-full lg:sticky lg:top-5 lg:self-start" style={{ maxWidth: `min(100%, calc(70dvh * ${template.width / template.height}))` }}>
         <PrintPreview imageUrl={template.imageUrl} width={template.width} height={template.height} layout={layout} record={sample}>
           {layout.photo?.visible && (
             <div
@@ -179,7 +183,19 @@ export function TemplateEditor({
       </div>
 
       <div className="space-y-4">
-        <div>
+        {table ? (
+          <div className="space-y-3">
+            <div>
+              <Label htmlFor="dsp-capacity">{t("Jumlah baris pemain")}</Label>
+              <Input id="dsp-capacity" type="number" min={1} max={200} disabled={table.calibrated}
+                value={table.capacity || ""}
+                onChange={(e) => setTable({ capacity: Math.min(200, Math.max(0, Math.floor(Number(e.target.value)))) })} />
+            </div>
+            <Slider label={t("Jarak antarbaris")} value={table.spacing * 100} min={0.5} max={15} step={0.01} unit="%"
+              onChange={(v) => setTable({ spacing: round(v / 100) })} />
+            {invalidTable && <p role="alert" className="text-xs text-danger">{t("Sesuaikan jumlah, posisi, atau jarak baris agar tabel muat di halaman.")}</p>}
+          </div>
+        ) : <div>
           <Label htmlFor="print-width">{t("Lebar cetak (mm)")}</Label>
           <div className="flex items-center gap-2">
             <Input
@@ -193,7 +209,7 @@ export function TemplateEditor({
             />
             <span className="text-xs text-ink-muted">× {heightMm} mm</span>
           </div>
-        </div>
+        </div>}
 
         <fieldset>
           <legend className="mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-ink-muted">{t("Isian")}</legend>
@@ -211,7 +227,7 @@ export function TemplateEditor({
               <PartRow
                 key={f.key}
                 label={t(FIELD_LABEL[f.key])}
-                sample={sample.values[f.key]}
+                sample={sample.values[f.key] ?? sample.rows?.find((row) => row[f.key])?.[f.key]}
                 visible={f.visible}
                 active={selected === f.key}
                 onToggle={(v) => setField(f.key, { visible: v })}
@@ -285,10 +301,10 @@ export function TemplateEditor({
         )}
 
         <div className="flex flex-wrap gap-2 border-t border-line-soft pt-4">
-          <Button onClick={save} disabled={pending}>
+          <Button onClick={save} disabled={pending || invalidTable}>
             {pending ? <Loader2 className="animate-spin" /> : <Save />} {t("Simpan tata letak")}
           </Button>
-          <Button variant="ghost" onClick={() => setLayout({ ...defaultLayout(kind), widthMm: layout.widthMm })} disabled={pending}>
+          <Button variant="ghost" onClick={() => setLayout(props.kind === "dsp" ? defaultDspLayout(props.builtin) : { ...defaultLayout(props.kind), widthMm: layout.widthMm })} disabled={pending}>
             <RotateCcw className="size-3.5" /> {t("Posisi bawaan")}
           </Button>
         </div>
@@ -345,7 +361,7 @@ function Slider({
     <div>
       <div className="mb-1 flex items-center justify-between text-[11px]">
         <label htmlFor={id} className="font-semibold text-ink-secondary">{label}</label>
-        <span className="tabular-nums text-ink-muted">{value.toFixed(step < 1 ? 1 : 0)}{unit}</span>
+        <span className="tabular-nums text-ink-muted">{value.toFixed(step < 0.1 ? 2 : step < 1 ? 1 : 0)}{unit}</span>
       </div>
       <input id={id} type="range" min={min} max={max} step={step} value={value} onChange={(e) => onChange(Number(e.target.value))} className="w-full accent-[var(--color-brand)]" />
     </div>

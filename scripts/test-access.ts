@@ -14,6 +14,7 @@ import {
   ROLES,
   can,
   canAny,
+  canPrintDsp,
   canSeeRole,
   defaultGrants,
   diffAgainstDefaults,
@@ -124,6 +125,20 @@ ok(allowedChildHrefs("registry", { role: "viewer", grants: onlyPlayers }).join()
 ok(homeHref({ role: "viewer", grants: [] }) === null, "a role with nothing has no home page");
 ok(homeHref({ role: "viewer", grants: onlyPlayers }) === "/registry/pemain", "without the dashboard, home page is the first allowed menu");
 ok(homeHref("admin") === "/command-center" && homeHref("coach") === "/dsp", "with the dashboard allowed, home page is the dashboard; a coach lands on the DSP");
+ok(allowedChildHrefs("dsp", "coach").join() === "/dsp,/dsp/cetak", "a coach can fill and print DSP");
+ok(ROLES.every((role) => {
+  const actor = { role, grants: ALL_CAPABILITIES };
+  const menu = navFor(actor).find((n) => n.key === "dsp");
+  return canPrintDsp(actor) === !!menu?.children?.some((c) => c.href === "/dsp/cetak");
+}), "DSP print menu follows the print permission");
+const printOperator = { role: "operator" as const, grants: resolveGrants("operator", { operator: { "dsp:view": true, "dsp:print": true } }) };
+ok(canPrintDsp(printOperator) && !can(printOperator, "dsp:submit") && allowedChildHrefs("dsp", printOperator).includes("/dsp/cetak"), "operators can be granted print without submit");
+ok(!resolveGrants("operator", { operator: { "dsp:print": true } }).includes("dsp:print"), "printing requires DSP view");
+for (const role of ["coach", "admin"] as const) {
+  const revoked = { role, grants: resolveGrants(role, { [role]: { "dsp:print": false } }) };
+  ok(canPrintDsp(role) && !canPrintDsp(revoked) && allowedChildHrefs("dsp", revoked).join() === "/dsp", role + " can lose print while keeping DSP access");
+}
+ok(!canPrintDsp({ role: "coach", grants: [] }) && !canPrintDsp(null), "printing also requires DSP access");
 ok(moduleViewCaps("generate").join() === "generate.nametag:view,generate.certificate:view" && can("operator", "generate.nametag:template") && !can("viewer", "generate.nametag:view") && can("coach", "generate.certificate:view") && can("coach", "generate.nametag:view") && !can("coach", "generate.nametag:template") && !can("coach", "generate.certificate:template") && !can("coach", "scope:all-clubs"), "Generate has a menu each for name tags and certificates; operators manage templates; coaches print for their own SSB only; viewers do not see it");
 ok(moduleViewCaps("registry").length === 7 && moduleViewCaps("player-intelligence").length === 4, "module guards cover every tab");
 const lonelyAudit = navFor({ role: "operator", grants: ["audit:view"] });

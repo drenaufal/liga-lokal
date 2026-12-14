@@ -1,4 +1,5 @@
-import { fieldText, pageSizePt, type PrintFont, type PrintLayout, type PrintPhotoBox, type PrintRecord } from "./layout";
+import { fieldText, pageSizePt, type PrintContent, type PrintFont, type PrintLayout, type PrintPhotoBox } from "./layout";
+import { dspCells, dspFits, type DspSheet, type DspTemplate } from "./dsp";
 
 /**
  * Browser-side rendering of name tags and certificates. The same drawing code feeds the editor
@@ -42,14 +43,29 @@ export async function loadImage(url: string): Promise<LoadedImage> {
 }
 
 /** Text of every visible field, sized and placed on a canvas of `W` × `H` pixels. */
-export function drawFields(ctx: CanvasRenderingContext2D, layout: PrintLayout, record: Pick<PrintRecord, "values">, W: number, H: number) {
-  for (const f of layout.fields) {
-    if (!f.visible) continue;
-    const text = fieldText(f, record);
+export function drawFields(ctx: CanvasRenderingContext2D, layout: PrintLayout, record: PrintContent, W: number, H: number) {
+  const cells = layout.table
+    ? dspCells(layout.fields, layout.table, record.values, record.rows ?? [])
+    : layout.fields.filter((f) => f.visible).map((field) => ({ field, text: fieldText(field, record) }));
+  for (const { field: f, text } of cells) {
     const family = fontFamily(f.font);
     const weight = weightOf(f.font, f.bold);
     const max = f.w * W;
     let px = f.size * H;
+    if (f.key === "starter" || f.key === "substitute") {
+      // Draw a tick even when the selected typeface has no checkmark glyph.
+      const size = Math.min(px, max);
+      const x = f.x * W + (f.align === "left" ? size / 2 : f.align === "right" ? -size / 2 : 0);
+      const y = f.y * H;
+      ctx.beginPath();
+      ctx.strokeStyle = f.color;
+      ctx.lineWidth = size * (f.bold ? 0.16 : 0.1);
+      ctx.moveTo(x - size * 0.42, y);
+      ctx.lineTo(x - size * 0.12, y + size * 0.3);
+      ctx.lineTo(x + size * 0.42, y - size * 0.35);
+      ctx.stroke();
+      continue;
+    }
     ctx.font = `${weight} ${px}px ${family}`;
     const measured = ctx.measureText(text).width;
     // a long name shrinks to fit its box (down to 45 %), then is condensed by fillText's maxWidth
@@ -121,7 +137,7 @@ export function overlaySize(layout: PrintLayout, width: number, height: number) 
 export type BuildPdfInput = {
   template: { imageUrl: string; width: number; height: number };
   layout: PrintLayout;
-  records: PrintRecord[];
+  records: (PrintContent & { label: string })[];
   onProgress?: (done: number, total: number) => void;
 };
 
@@ -145,8 +161,13 @@ export async function buildPdf({ template, layout, records, onProgress }: BuildP
   }
   tpl.bitmap.close();
 
-  const page = pageSizePt(layout, template.width, template.height);
-  const size = overlaySize(layout, template.width, template.height);
+  const page = layout.table ? pageSizePt(layout, 210, 297) : pageSizePt(layout, template.width, template.height);
+  const scale = Math.min(page.width / template.width, page.height / template.height);
+  const width = scale * template.width, height = scale * template.height;
+  const bounds = { x: (page.width - width) / 2, y: (page.height - height) / 2, width, height };
+  const size = layout.table
+    ? { w: Math.round(width * 300 / 72), h: Math.round(height * 300 / 72) }
+    : overlaySize(layout, template.width, template.height);
   const overlay = canvas(size.w, size.h);
   const ctx = overlay.getContext("2d")!;
   const box = layout.photo?.visible ? layout.photo : null;
@@ -155,7 +176,7 @@ export async function buildPdf({ template, layout, records, onProgress }: BuildP
   for (let i = 0; i < records.length; i++) {
     const r = records[i];
     const p = doc.addPage([page.width, page.height]);
-    p.drawImage(tplImage, { x: 0, y: 0, width: page.width, height: page.height });
+    p.drawImage(tplImage, bounds);
 
     if (box && r.photoUrl) {
       try {
@@ -197,13 +218,54 @@ export async function buildPdf({ template, layout, records, onProgress }: BuildP
     ctx.clearRect(0, 0, size.w, size.h);
     drawFields(ctx, layout, r, size.w, size.h);
     const text = await doc.embedPng(await toBytes(overlay, "image/png"));
-    p.drawImage(text, { x: 0, y: 0, width: page.width, height: page.height });
+    p.drawImage(text, bounds);
 
     onProgress?.(i + 1, records.length);
     if (i % 5 === 4) await new Promise((res) => setTimeout(res)); // let the progress label repaint
   }
 
   return { bytes: await doc.save(), missingPhotos };
+}
+
+/** Compose one A4 sheet at 300 dpi. Both outputs use the same fitted image and text. */
+export async function printDsp(sheet: DspSheet, template: DspTemplate, pdfName?: string) {
+  if (!dspFits(sheet, template.layout)) throw new Error("DSP");
+  if (pdfName) {
+    const { bytes } = await buildPdf({ template, layout: template.layout, records: [{ ...sheet, label: pdfName }] });
+    downloadPdf(bytes, pdfName);
+    return;
+  }
+  await ensureFonts(template.layout);
+  const { bitmap } = await loadImage(template.imageUrl);
+  const page = canvas(2480, 3508);
+  const ctx = page.getContext("2d")!;
+  ctx.fillStyle = "#fff";
+  ctx.fillRect(0, 0, page.width, page.height);
+  const scale = Math.min(page.width / bitmap.width, page.height / bitmap.height);
+  const w = bitmap.width * scale, h = bitmap.height * scale;
+  ctx.translate((page.width - w) / 2, (page.height - h) / 2);
+  ctx.drawImage(bitmap, 0, 0, w, h);
+  bitmap.close();
+  drawFields(ctx, template.layout, sheet, w, h);
+
+  const style = document.createElement("style");
+  style.textContent = `
+    @page { size: A4 portrait; margin: 0 }
+    @media print {
+      html, body { margin: 0 !important; padding: 0 !important; height: auto !important; min-height: 0 !important }
+      body > :not(#dsp-sheet) { display: none !important }
+      #dsp-sheet { display: block !important; width: 210mm; height: 297mm }
+    }`;
+  page.id = "dsp-sheet";
+  page.style.display = "none";
+  document.head.append(style);
+  document.body.append(page);
+  try {
+    window.print();
+  } finally {
+    page.remove();
+    style.remove();
+  }
 }
 
 /** Hands a finished PDF to the browser as a download. */

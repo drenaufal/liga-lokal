@@ -20,6 +20,10 @@ export const NAV: NavItem[] = [
   {
     key: "dsp", label: msg("Daftar Susunan Pemain"), short: "DSP", href: "/dsp", icon: "ClipboardList",
     hint: msg("Submit susunan pemain klub"), capability: "dsp:view",
+    children: [
+      { label: msg("Isi DSP"), href: "/dsp", capability: "dsp:view" },
+      { label: msg("Cetak DSP"), href: "/dsp/cetak", capability: "dsp:print" },
+    ],
   },
   {
     key: "command-center",
@@ -172,6 +176,10 @@ export function findNavByPath(path: string): NavItem | undefined {
   );
 }
 
+function childAllowed(child: NavChild, subject: AccessSubject) {
+  return !child.capability || can(subject, child.capability);
+}
+
 /**
  * The menu one person sees: items they may open, with sub-menus they may open.
  * A menu with children is shown when at least one child is allowed and then points at
@@ -181,7 +189,7 @@ export function navFor(subject: AccessSubject): NavItem[] {
   const out: NavItem[] = [];
   for (const item of [...NAV, SETTINGS_NAV]) {
     if (item.children) {
-      const children = item.children.filter((c) => !c.capability || can(subject, c.capability));
+      const children = item.children.filter((c) => childAllowed(c, subject));
       if (children.length === 0) continue;
       if (item.capability && !can(subject, item.capability)) continue;
       out.push({ ...item, href: children[0].href, children });
@@ -204,7 +212,7 @@ export function homeHref(subject: AccessSubject): string | null {
 /** Sub-menus of one module the person may open (used by each module's tab bar). */
 export function allowedChildHrefs(moduleKey: string, subject: AccessSubject): string[] {
   const item = [...NAV, SETTINGS_NAV].find((n) => n.key === moduleKey);
-  return (item?.children ?? []).filter((c) => !c.capability || can(subject, c.capability)).map((c) => c.href);
+  return (item?.children ?? []).filter((c) => childAllowed(c, subject)).map((c) => c.href);
 }
 
 /** Capabilities that open any sub-menu of a module (for a layout that guards the whole module). */

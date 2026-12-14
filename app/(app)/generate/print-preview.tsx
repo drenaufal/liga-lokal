@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { cn } from "@/lib/utils";
-import type { PrintLayout, PrintRecord } from "@/lib/print/layout";
+import type { PrintContent, PrintLayout } from "@/lib/print/layout";
 import { drawFields, drawPhoto, ensureFonts, loadImage } from "@/lib/print/render";
 
 /** Decoded photos, shared by every preview on the page. */
@@ -33,7 +33,7 @@ export function PrintPreview({
   width: number;
   height: number;
   layout: PrintLayout;
-  record: Pick<PrintRecord, "values" | "photoUrl">;
+  record: PrintContent;
   className?: string;
   children?: React.ReactNode;
 }) {

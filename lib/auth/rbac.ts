@@ -117,7 +117,7 @@ const NOT_OPERATOR: readonly EditableRole[] = ["referee", "coach", "scout", "vie
 
 const GROUPS = [
   { id: "dashboard", title: "Command Center", caps: ["dashboard:view", "dashboard:activity"] },
-  { id: "dsp", title: msg("Daftar Susunan Pemain (DSP)"), caps: ["dsp:view", "dsp:submit", "dsp:any-club"] },
+  { id: "dsp", title: msg("Daftar Susunan Pemain (DSP)"), caps: ["dsp:view", "dsp:submit", "dsp:any-club", "dsp:print"] },
   { id: "club-scope", title: msg("Cakupan Data SSB"), caps: ["scope:all-clubs"] },
   { id: "competition-scope", title: msg("Cakupan Turnamen"), caps: ["scope:all-competitions"] },
   {
@@ -237,6 +237,14 @@ const DEFS: Record<Capability, Def> = {
     kind: "feature",
     requires: "dsp:submit",
     defaults: NOBODY_ELSE,
+  },
+
+  "dsp:print": {
+    label: msg("Mencetak DSP"),
+    description: msg("Mencetak DSP, mengunduh PDF, dan mengelola template sesuai cakupan SSB dan turnamen."),
+    kind: "feature",
+    requires: "dsp:view",
+    defaults: ["coach"],
   },
 
   /* Club scope */
@@ -972,6 +980,10 @@ export type AccessSubject =
   | null
   | undefined
   | { role?: Role | null; grants?: readonly Capability[] | null };
+
+export function canPrintDsp(subject: AccessSubject): boolean {
+  return can(subject, "dsp:view") && can(subject, "dsp:print");
+}
 
 export function can(subject: AccessSubject, cap: Capability): boolean {
   const role = typeof subject === "object" && subject ? subject.role : (subject as Role | null | undefined);

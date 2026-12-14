@@ -34,7 +34,7 @@ export function GeneratePicker({ steps }: { steps: PickerStep[] }) {
   };
 
   return (
-    <div className={cn("grid gap-3", steps.length === 2 ? "sm:grid-cols-2" : "sm:grid-cols-3")}>
+    <div className={cn("grid gap-3", steps.length === 4 ? "sm:grid-cols-2 xl:grid-cols-4" : steps.length === 2 ? "sm:grid-cols-2" : "sm:grid-cols-3")}>
       {steps.map((s, i) => {
         const locked = i > 0 && !steps[i - 1].value;
         return (
