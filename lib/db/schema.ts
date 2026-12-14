@@ -265,7 +265,7 @@ export const ageCategories = mysqlTable("age_categories", {
   label: text("label").notNull(),
   /** A category is defined by its upper age limit; younger players may always play up. */
   maxAge: int("max_age").notNull(),
-  /** Oldest eligible birth year (season year − maxAge): born in or after it = eligible. */
+  /** Standard birth-year cutoff (season year − maxAge), before the assignment tolerance. */
   birthYearFrom: int("birth_year_from"),
   rules: json("rules").$type<AgeCategoryRules>().notNull(),
   sortOrder: int("sort_order").notNull().default(0),
