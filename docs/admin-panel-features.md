@@ -57,6 +57,7 @@ The Super Admin is deliberately **not** in that list.
 | `dsp:view` | Menu | **Membuka menu DSP** — Halaman Daftar Susunan Pemain per pertandingan. | ✓ | ✓ |  |  | ✓ |  |  |
 | `dsp:submit` | Fitur | **Mengirim / merevisi DSP** — Menyimpan susunan pemain. Untuk akun yang terhubung ke sebuah SSB, DSP berlaku untuk SSB tersebut. _(butuh `dsp:view`)_ | ✓ | ✓ |  |  | ✓ |  |  |
 | `dsp:any-club` | Fitur | **Mengisi DSP untuk SSB mana pun** — Memilih sendiri SSB dan pelatih penanggung jawab, tidak terikat pada satu SSB. _(butuh `dsp:submit`)_ | ✓ | ✓ |  |  |  |  |  |
+| `dsp:print` | Fitur | **Mencetak DSP** — Cetak, unduh PDF, dan kelola template sesuai cakupan SSB dan turnamen. _(butuh `dsp:view`)_ | ✓ | ✓ |  |  | ✓ |  |  |
 
 #### Master Data — Pemain
 
@@ -264,6 +265,7 @@ auto-refresh every 20 s. The **activity feed** (latest audit entries) needs `das
 Super Admin are shown without the actor.
 
 ### DSP
+`dsp:print` opens `/dsp/cetak` for submitted squads within the account's club and competition scopes. It allows printing, PDF export and template management without requiring `dsp:submit`.
 `dsp:view` opens the page; `dsp:submit` allows saving/revising a squad (without it the form is locked);
 `dsp:any-club` lets the person pick either SSB of any match and the responsible coach (otherwise the account's own SSB is used —
 the account must be linked to an SSB).

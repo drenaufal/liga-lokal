@@ -27,9 +27,8 @@ export function squadProblems(players: PickerPlayer[], squad: SquadMap, limit: n
  * One team's player chooser.
  *
  * `benchRest` (match-ops): tapping a player makes them a starter; everyone not
- * picked is a substitute automatically. Otherwise (DSP) each player is marked
- * starter or cadangan; a player with neither is not in the squad, and tapping
- * the active choice again clears it.
+ * picked is a substitute automatically. DSP explicitly includes substitutes,
+ * so an absent player can be left out of the submitted squad.
  */
 export function TeamPlayerPicker({
   title,
@@ -234,7 +233,10 @@ export function TeamPlayerPicker({
                 const info = (
                   <span className="min-w-0 flex-1 text-left">
                     <span className="block truncate text-sm font-semibold text-ink">{p.name}</span>
-                    <span className="block text-[11px] text-ink-muted">{positionText(p.position, t)}</span>
+                    <span className="block text-[11px] text-ink-muted">
+                      {positionText(p.position, t)}
+                      {!benchRest && <> · {isStarter ? t("Starter") : role ? t("Cadangan") : t("Tidak ikut")}</>}
+                    </span>
                   </span>
                 );
                 return (
@@ -272,24 +274,23 @@ export function TeamPlayerPicker({
                       >
                         {num}
                         {info}
-                        <div role="radiogroup" aria-label={t("Peran {name}", { name: p.name })} className="flex shrink-0 overflow-hidden rounded-full border border-line bg-surface text-[11px] font-semibold">
+                        <div role="group" aria-label={t("Peran {name}", { name: p.name })} className="flex shrink-0 overflow-hidden rounded-full border border-line bg-surface text-[11px] font-semibold">
                           {(
                             [
                               ["starter", t("Starter")],
-                              ["substitute", t("Cadangan")],
+                              ["out", t("Tidak ikut")],
                             ] as const
                           ).map(([value, label]) => {
-                            const active = role === value;
+                            const active = value === "out" ? !role : isStarter;
                             const off = disabled || (value === "starter" && !active && full);
                             return (
                               <button
                                 key={value}
                                 type="button"
-                                role="radio"
-                                aria-checked={active}
+                                aria-pressed={active}
                                 disabled={off}
                                 title={active ? t("Ketuk lagi untuk membatalkan") : undefined}
-                                onClick={() => set(p.id, active ? "out" : value)}
+                                onClick={() => set(p.id, active ? "substitute" : value)}
                                 className={cn(
                                   "px-3 py-2 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand/40 disabled:cursor-not-allowed disabled:opacity-40",
                                   active

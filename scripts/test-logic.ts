@@ -37,6 +37,8 @@ import { QUICK_TYPES, TEAM_COUNTER_TYPES, buildTeamCounts, possessionFromPasses 
 import { inCompetitionScope } from "@/lib/competition-scope";
 import { KIND_FIELDS, PRINT_KINDS, ageOn, defaultLayout, fieldText, normalizeLayout, pageSizePt, printFileName, printLayoutSchema } from "@/lib/print/layout";
 import { coverCrop, overlaySize } from "@/lib/print/render";
+import { defaultDspLayout, dspCells, dspFits, dspRows, parseDspLayout } from "@/lib/print/dsp";
+import { dspDraft, dspSquad } from "@/lib/dsp-squad";
 import { createT } from "@/lib/i18n/translate";
 import { buildMatchStatistics, buildPossession } from "@/lib/match-statistics";
 import { participationAt, assertPlaying, assertSubstitution, assertParticipationHistory, type ParticipationLineup } from "@/lib/match-participation";
@@ -476,6 +478,58 @@ ok(Math.abs(crop.sw / crop.sh - 0.75) < 1e-9 && crop.sy === 0 && crop.sx > 0, "a
 ok(Math.abs(coverCrop(600, 1200, 300, 300).sy - 180) < 1e-9, "a tall photo keeps its upper part (faces), not the middle");
 ok(ageOn("2014-03-12", new Date("2026-03-11T12:00:00+07:00")) === 11 && ageOn("2014-03-12", new Date("2026-03-12T00:30:00+07:00")) === 12, "age counts whole years on WIB calendar days");
 ok(printFileName("name-tag", "CRF", "Liga Pelajar Jabodetabek 2026") === "name-tag-crf-liga-pelajar-jabodetabek-2026.pdf" && printFileName() === "cetak.pdf", "PDF file names are plain and safe");
+
+console.log("\n[DSP squad]");
+{
+  const roster = Array.from({ length: 22 }, (_, i) => ({ id: String(i + 1) }));
+  const first18 = roster.slice(0, 18);
+  const squad = dspSquad(first18, [], {}, false);
+  const bench = () => Object.values(squad).filter((role) => role === "substitute").length;
+  ok(bench() === 18, "all eligible players start as substitutes");
+  for (const { id } of first18.slice(0, 9)) squad[id] = "starter";
+  ok(bench() === 9, "nine starters leave nine substitutes");
+  squad["9"] = "substitute";
+  ok(bench() === 10, "removing a starter returns them to the bench");
+  const expanded = dspSquad(roster, [], dspDraft(first18, squad), false);
+  ok(Object.keys(expanded).length - 18 === 4, "four more eligible players put the squad four over quota");
+  const draft = dspDraft(roster, squad);
+  const refreshed = dspSquad(roster, [], draft, false);
+  const selections = Object.entries(refreshed).map(([playerId, role]) => ({ playerId, role }));
+  const printed = dspRows(selections.map(({ playerId, role }) => ({ name: playerId, role, position: "CB", shirtNumber: null })));
+  ok(printed.length === 18 && !printed.some((p) => Number(p.name) > 18), "excluded players stay out after refresh and do not print");
+  const revised = dspSquad(roster, selections, {}, false);
+  ok(revised["1"] === "starter" && revised["22"] === "substitute", "reopening keeps starters and restores excluded substitutes");
+  ok(!dspSquad(roster.slice(1), selections, draft, false)["1"], "ineligible players drop from editable squads");
+  const locked = dspSquad(roster, selections, { "1": "out", "22": "starter" }, true);
+  ok(locked["1"] === "starter" && !locked["22"], "locked lineup ignores unsaved edits and newly eligible players");
+}
+
+console.log("\n[DSP print]");
+const dspLayout = defaultDspLayout(true);
+const dspLineup = dspRows([
+  { name: "C", position: "GK", shirtNumber: 1, role: "substitute" },
+  { name: "D", position: "CB", shirtNumber: null, role: "starter" },
+  { name: "B", position: "CMF", shirtNumber: 7, role: "starter" },
+  { name: "A", position: "ST", shirtNumber: 7, role: "starter" },
+]);
+ok(dspLineup.map((p) => p.name).join() === "A,B,D,C", "starters first, then shirt number and name, missing numbers last");
+ok(dspLineup.every((p, i) => i === 3 ? p.substitute && !p.starter : p.starter && !p.substitute), "each row has one checkmark");
+const dspSheet = (count: number) => ({ id: "test", values: {}, rows: Array.from({ length: count }, (_, i) => dspLineup[i % 4]) });
+const cells = dspCells(dspLayout.fields, dspLayout.table, {}, dspSheet(30).rows);
+ok(cells.length === 90 && Math.round(cells.filter((c) => c.field.key === "name")[29].field.y * 1152) === 911, "30 aligned rows and blank unknown header fields");
+const ticks = cells.filter(({ field }) => field.key === "starter" || field.key === "substitute");
+ok(ticks.length === 30 && ticks.every(({ field }) => {
+  const row = Math.floor((field.y * 1152 - 375.5) / (545 / 30));
+  const bench = row % 4 === 3;
+  return field.key === (bench ? "substitute" : "starter") && Math.round(field.x * 864) === (bench ? 651 : 574);
+}), "one check per player in the MAIN or CADANGAN column");
+ok(parseDspLayout(dspLayout, true) && dspFits(dspSheet(30), dspLayout) && [0, 31].every((n) => !dspFits(dspSheet(n), dspLayout)), "built-in DSP requires 1 to 30 players");
+const customDsp = defaultDspLayout(false);
+ok(!parseDspLayout(customDsp, true) && parseDspLayout(customDsp, false), "ignore legacy built-in layout but preserve custom templates");
+customDsp.table.capacity = 20;
+ok(!parseDspLayout(customDsp, true) && parseDspLayout(customDsp, false) && dspFits(dspSheet(20), customDsp), "custom layout retains adjustable capacity");
+customDsp.table.spacing = 0.1;
+ok(!parseDspLayout(customDsp, false), "reject a table running off the page");
 
 console.log("\n[open pages]");
 const compId = "6a056fc0-90ef-4395-83f6-ea77c87c0d73";
