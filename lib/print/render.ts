@@ -1,5 +1,5 @@
 import { fieldText, pageSizePt, type PrintContent, type PrintFont, type PrintLayout, type PrintPhotoBox } from "./layout";
-import { dspCells, dspFits, type DspSheet, type DspTemplate } from "./dsp";
+import { DSP_GRID, BUILTIN_DSP, dspCells, dspFits, type DspSheet, type DspTemplate } from "./dsp";
 
 /**
  * Browser-side rendering of name tags and certificates. The same drawing code feeds the editor
@@ -42,8 +42,39 @@ export async function loadImage(url: string): Promise<LoadedImage> {
   return { blob, bitmap, width: bitmap.width, height: bitmap.height };
 }
 
+// The supplied artwork has 29 spaces and misnumbered rows. Keep its headers
+// and draw an evenly spaced body for all 30 players at the output resolution.
+function drawDspGrid(ctx: CanvasRenderingContext2D, width: number, height: number) {
+  const { top, bottom, rows } = DSP_GRID;
+  const step = (bottom - top) / rows;
+  ctx.save();
+  ctx.scale(width / BUILTIN_DSP.width, height / BUILTIN_DSP.height);
+  ctx.fillStyle = "#fff";
+  ctx.fillRect(32, top, 987, bottom - top + 4);
+  ctx.strokeStyle = "#ea6b0b";
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  for (const x of [35, 91, 525, 664, 836, 1015]) {
+    ctx.moveTo(x, top);
+    ctx.lineTo(x, bottom);
+  }
+  ctx.fillStyle = "#09133d";
+  ctx.font = "bold 18px Arial, sans-serif";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  for (let i = 0; i <= rows; i++) {
+    const y = top + i * step;
+    ctx.moveTo(35, y);
+    ctx.lineTo(1015, y);
+    if (i < rows) ctx.fillText(String(i + 1), 63, y + step / 2);
+  }
+  ctx.stroke();
+  ctx.restore();
+}
+
 /** Text of every visible field, sized and placed on a canvas of `W` × `H` pixels. */
 export function drawFields(ctx: CanvasRenderingContext2D, layout: PrintLayout, record: PrintContent, W: number, H: number) {
+  if (layout.table?.calibrated) drawDspGrid(ctx, W, H);
   const cells = layout.table
     ? dspCells(layout.fields, layout.table, record.values, record.rows ?? [])
     : layout.fields.filter((f) => f.visible).map((field) => ({ field, text: fieldText(field, record) }));

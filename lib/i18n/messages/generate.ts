@@ -3,7 +3,7 @@ export const generate = {
   "Isi DSP": "Fill in DSP",
   "Cetak DSP": "Print DSP",
   "Tanggal dan jam": "Date and time",
-  "Lawan Match 1": "Match 1 opponent",
+  "Lawan": "Opponent",
   "Pemain inti": "Starter",
   "Jumlah baris pemain": "Number of player rows",
   "Jarak antarbaris": "Row spacing",

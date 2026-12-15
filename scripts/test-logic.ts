@@ -489,12 +489,14 @@ const dspLineup = dspRows([
 ok(dspLineup.map((p) => p.name).join() === "A,B,D,C", "starters first, then shirt number and name, missing numbers last");
 ok(dspLineup.every((p, i) => i === 3 ? p.substitute && !p.starter : p.starter && !p.substitute), "each row has one checkmark");
 const dspSheet = (count: number) => ({ id: "test", values: {}, rows: Array.from({ length: count }, (_, i) => dspLineup[i % 4]) });
-const cells = dspCells(dspLayout.fields, dspLayout.table, {}, dspSheet(18).rows);
-ok(cells.length === 54 && Math.round(cells.filter((c) => c.field.key === "name")[17].field.y * 1498) === 1131, "18 aligned rows and blank unknown header fields");
-ok(dspFits(dspSheet(18), dspLayout) && [0, 19, 20].every((n) => !dspFits(dspSheet(n), dspLayout)), "built-in DSP requires 1 to 18 players");
+const cells = dspCells(dspLayout.fields, dspLayout.table, {}, dspSheet(30).rows);
+ok(cells.length === 90 && Math.round(cells.filter((c) => c.field.key === "name")[29].field.y * 1498) === 1182, "30 aligned rows and blank unknown header fields");
+ok(cells.filter((c) => c.field.key === "status").slice(0, 4).map((c) => c.text).join() === "INTI,INTI,INTI,CADANGAN", "single DSP status column");
+ok(parseDspLayout(dspLayout, true) && dspFits(dspSheet(30), dspLayout) && [0, 31].every((n) => !dspFits(dspSheet(n), dspLayout)), "built-in DSP requires 1 to 30 players");
 const customDsp = defaultDspLayout(false);
+ok(!parseDspLayout(customDsp, true) && parseDspLayout(customDsp, false), "ignore legacy built-in layout but preserve custom templates");
 customDsp.table.capacity = 20;
-ok(!parseDspLayout(customDsp, true) && parseDspLayout(customDsp, false) && dspFits(dspSheet(20), customDsp), "only a custom layout can accommodate 20 players");
+ok(!parseDspLayout(customDsp, true) && parseDspLayout(customDsp, false) && dspFits(dspSheet(20), customDsp), "custom layout retains adjustable capacity");
 customDsp.table.spacing = 0.1;
 ok(!parseDspLayout(customDsp, false), "reject a table running off the page");
 
