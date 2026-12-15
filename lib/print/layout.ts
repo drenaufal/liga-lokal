@@ -35,7 +35,6 @@ export const PRINT_FIELD_KEYS = [
   "venue",
   "opponent",
   "headCoach",
-  "status",
   "starter",
   "substitute",
 ] as const;
@@ -65,7 +64,6 @@ export const FIELD_LABEL: Record<PrintFieldKey, MessageId> = {
   venue: msg("Lapangan::jenis"),
   opponent: msg("Lawan"),
   headCoach: msg("Pelatih Kepala"),
-  status: msg("Status"),
   starter: msg("Pemain inti"),
   substitute: msg("Cadangan"),
 };

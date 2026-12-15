@@ -516,8 +516,13 @@ ok(dspLineup.map((p) => p.name).join() === "A,B,D,C", "starters first, then shir
 ok(dspLineup.every((p, i) => i === 3 ? p.substitute && !p.starter : p.starter && !p.substitute), "each row has one checkmark");
 const dspSheet = (count: number) => ({ id: "test", values: {}, rows: Array.from({ length: count }, (_, i) => dspLineup[i % 4]) });
 const cells = dspCells(dspLayout.fields, dspLayout.table, {}, dspSheet(30).rows);
-ok(cells.length === 90 && Math.round(cells.filter((c) => c.field.key === "name")[29].field.y * 1498) === 1182, "30 aligned rows and blank unknown header fields");
-ok(cells.filter((c) => c.field.key === "status").slice(0, 4).map((c) => c.text).join() === "INTI,INTI,INTI,CADANGAN", "single DSP status column");
+ok(cells.length === 90 && Math.round(cells.filter((c) => c.field.key === "name")[29].field.y * 1152) === 911, "30 aligned rows and blank unknown header fields");
+const ticks = cells.filter(({ field }) => field.key === "starter" || field.key === "substitute");
+ok(ticks.length === 30 && ticks.every(({ field }) => {
+  const row = Math.floor((field.y * 1152 - 375.5) / (545 / 30));
+  const bench = row % 4 === 3;
+  return field.key === (bench ? "substitute" : "starter") && Math.round(field.x * 864) === (bench ? 651 : 574);
+}), "one check per player in the MAIN or CADANGAN column");
 ok(parseDspLayout(dspLayout, true) && dspFits(dspSheet(30), dspLayout) && [0, 31].every((n) => !dspFits(dspSheet(n), dspLayout)), "built-in DSP requires 1 to 30 players");
 const customDsp = defaultDspLayout(false);
 ok(!parseDspLayout(customDsp, true) && parseDspLayout(customDsp, false), "ignore legacy built-in layout but preserve custom templates");
