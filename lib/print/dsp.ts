@@ -1,19 +1,19 @@
 import { z } from "zod";
 import { fieldSchema, type PrintFieldKey, type PrintLayout, type PrintTextField, type PrintValues } from "./layout";
 
-export const BUILTIN_DSP = { imageUrl: "/testdspb.jpeg", width: 1050, height: 1498 };
+export const BUILTIN_DSP = { imageUrl: "/testdspbb.jpeg", width: 864, height: 1152 };
 export type DspLayout = PrintLayout & { table: NonNullable<PrintLayout["table"]> };
 export type DspTemplate = { imageId: string | null; imageUrl: string; width: number; height: number; layout: DspLayout };
 export type DspSheet = { id: string; values: PrintValues; rows: PrintValues[] };
 export type DspPrintData = { sheet: DspSheet; builtin: DspTemplate; custom: DspTemplate | null };
 export type DspPlayer = { name: string; position: string; shirtNumber: number | null; role: "starter" | "substitute" };
 
-export const DSP_GRID = { top: 484, bottom: 1194, rows: 30 };
+export const DSP_GRID = { top: 375.5, bottom: 920.5, rows: 30 };
 const rowHeight = (DSP_GRID.bottom - DSP_GRID.top) / DSP_GRID.rows;
-const columns: PrintFieldKey[] = ["name", "position", "status", "starter", "substitute"];
+const columns: PrintFieldKey[] = ["name", "position", "starter", "substitute"];
 
 export function defaultDspLayout(builtin: boolean): DspLayout {
-  const { width, height } = BUILTIN_DSP;
+  const { width, height } = builtin ? BUILTIN_DSP : { width: 1050, height: 1498 };
   const field = (key: PrintFieldKey, x: number, y: number, w: number, size: number, align: PrintTextField["align"] = "left"): PrintTextField => ({
     key, x: x / width, y: y / height, w: w / width, size: size / height, align,
     color: "#111111", font: "sans", bold: true, upper: false, visible: true,
@@ -24,16 +24,17 @@ export function defaultDspLayout(builtin: boolean): DspLayout {
       version: 1, widthMm: 210, photo: null,
       table: { capacity: DSP_GRID.rows, spacing: rowHeight / height, calibrated: true },
       fields: [
-        field("club", 172, 321, 834, 20),
-        field("ku", 380, 351, 206, 18),
-        field("kickoff", 804, 352, 204, 16),
-        field("round", 229, 381, 52, 18, "center"),
-        field("venue", 660, 381, 347, 17),
-        field("opponent", 140, 410, 741, 19),
-        field("name", 100, first, 416, 16),
-        field("position", 594, first, 126, 16, "center"),
-        field("status", 750, first, 156, 15, "center"),
-        field("headCoach", 36, 1304, 295, 19),
+        field("club", 141, 250, 687, 16),
+        field("ku", 311, 273, 171, 15),
+        field("kickoff", 661, 273, 168, 13),
+        field("round", 188, 296, 42, 15, "center"),
+        field("venue", 542, 296, 287, 14),
+        field("opponent", 115, 318, 376, 15),
+        field("name", 82, first, 342, 12.5),
+        field("position", 488.5, first, 104, 12.5, "center"),
+        field("starter", 574, first, 46, 14, "center"),
+        field("substitute", 651, first, 88, 14, "center"),
+        field("headCoach", 29, 1006, 243, 15),
       ],
     };
   }
@@ -80,7 +81,7 @@ export function dspRows(players: DspPlayer[]): PrintValues[] {
     Number(a.role === "substitute") - Number(b.role === "substitute")
     || (a.shirtNumber ?? Infinity) - (b.shirtNumber ?? Infinity)
     || a.name.localeCompare(b.name, "id"),
-  ).map((p) => ({ name: p.name, position: p.position, status: p.role === "starter" ? "INTI" : "CADANGAN", [p.role]: "✓" }));
+  ).map((p) => ({ name: p.name, position: p.position, [p.role]: "✓" }));
 }
 
 export function dspFits(sheet: DspSheet, layout: DspLayout) {

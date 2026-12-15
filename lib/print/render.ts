@@ -50,23 +50,23 @@ function drawDspGrid(ctx: CanvasRenderingContext2D, width: number, height: numbe
   ctx.save();
   ctx.scale(width / BUILTIN_DSP.width, height / BUILTIN_DSP.height);
   ctx.fillStyle = "#fff";
-  ctx.fillRect(32, top, 987, bottom - top + 4);
+  ctx.fillRect(25, top, 814, bottom - top + 4);
   ctx.strokeStyle = "#ea6b0b";
-  ctx.lineWidth = 2;
+  ctx.lineWidth = 1.5;
   ctx.beginPath();
-  for (const x of [35, 91, 525, 664, 836, 1015]) {
+  for (const x of [29, 75, 431.5, 546, 602, 700.5, 835]) {
     ctx.moveTo(x, top);
     ctx.lineTo(x, bottom);
   }
   ctx.fillStyle = "#09133d";
-  ctx.font = "bold 18px Arial, sans-serif";
+  ctx.font = "bold 14px Arial, sans-serif";
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   for (let i = 0; i <= rows; i++) {
     const y = top + i * step;
-    ctx.moveTo(35, y);
-    ctx.lineTo(1015, y);
-    if (i < rows) ctx.fillText(String(i + 1), 63, y + step / 2);
+    ctx.moveTo(29, y);
+    ctx.lineTo(835, y);
+    if (i < rows) ctx.fillText(String(i + 1), 52, y + step / 2);
   }
   ctx.stroke();
   ctx.restore();
