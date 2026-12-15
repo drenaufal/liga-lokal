@@ -9,7 +9,8 @@ import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
 import { PersonPicker, type PickerItem } from "@/components/app/person-picker";
-import { TeamPlayerPicker, squadProblems, type SquadMap } from "@/components/app/team-player-picker";
+import { TeamPlayerPicker, squadProblems } from "@/components/app/team-player-picker";
+import { dspDraft, dspSquad, type DspDraft } from "@/lib/dsp-squad";
 import { toast } from "@/components/ui/toaster";
 import type { DspSelection } from "@/lib/dsp";
 import { useI18n } from "@/lib/i18n/client";
@@ -26,7 +27,8 @@ export function DspForm({ matchId, clubId, clubName, coach, players, initial, su
   locked: boolean; rules?: { playersOnField: number; maxSquad: number } | null;
 }) {
   const { t, fmt } = useI18n();
-  const [squad, setSquad] = useState<SquadMap>(() => Object.fromEntries(initial.map((s) => [s.playerId, s.role])));
+  const [draft, setDraft] = useState<DspDraft>({});
+  const squad = dspSquad(players, initial, draft, locked);
   const [coachId, setCoachId] = useState(coach.kind === "pick" ? coach.initialId : null);
   const [manualName, setManualName] = useState(coach.kind === "pick" ? coach.fallbackName : "");
   const [pending, start] = useTransition();
@@ -35,10 +37,14 @@ export function DspForm({ matchId, clubId, clubName, coach, players, initial, su
   const entries = Object.entries(squad);
   const starters = entries.filter(([, r]) => r === "starter").length;
   const problems = squadProblems(players, squad, rules?.playersOnField, t);
-  const overSquad = !!rules && entries.length > rules.maxSquad;
+  const squadLimit = Math.min(rules?.maxSquad ?? 200, 200);
+  const excess = entries.length - squadLimit;
   const needsManual = coach.kind === "pick" && !coach.options.length;
   const hasCoach = coach.kind === "self" || (needsManual ? manualName.trim().length >= 2 : !!coachId);
-  const blocker = locked ? t("DSP terkunci") : !starters ? t("Pilih minimal satu starter") : problems[0] ?? (overSquad ? t("Maksimal {n} pemain", { n: rules!.maxSquad }) : !hasCoach ? t("Pilih pelatih penanggung jawab") : null);
+  const blocker = locked ? t("DSP terkunci")
+    : excess > 0 ? t("Tandai minimal {n} pemain lagi sebagai “Tidak ikut”.", { n: excess })
+    : !starters ? t("Pilih minimal satu starter")
+    : problems[0] ?? (!hasCoach ? t("Pilih pelatih penanggung jawab") : null);
 
   const submit = () => start(async () => {
     setError("");
@@ -57,7 +63,7 @@ export function DspForm({ matchId, clubId, clubName, coach, players, initial, su
     <CardHeader className="flex-wrap">
       <div>
         <CardTitle className="flex items-center gap-2"><ClipboardList className="size-4" /> {t("Form DSP · {club}", { club: clubName })}</CardTitle>
-        <CardDescription className="mt-1">{locked ? t("Pertandingan sudah dimulai. DSP terkunci.") : t("Pilih starter dan cadangan dari klub. DSP dapat direvisi sampai pertandingan dimulai.")}</CardDescription>
+        <CardDescription className="mt-1">{locked ? t("DSP terkunci") : t("Pilih starter. Sisanya otomatis jadi cadangan. Tandai pemain yang absen sebagai “Tidak ikut” setiap kali membuka revisi.")}</CardDescription>
       </div>
       {locked ? <Badge tone="neutral"><LockKeyhole className="size-3" /> {t("Terkunci")}</Badge>
         : submission ? <Badge tone="success"><CheckCircle2 className="size-3" /> {t("Sudah submit · {date}", { date: fmt.dateTime(submission.submittedAt) })}</Badge>
@@ -90,8 +96,9 @@ export function DspForm({ matchId, clubId, clubName, coach, players, initial, su
 
       <fieldset disabled={pending || locked} className="min-w-0">
         <legend className="sr-only">{t("Susunan pemain")}</legend>
-        <TeamPlayerPicker title={t("Pemain {club}", { club: clubName })} players={players} squad={squad} onChange={setSquad}
-          starterLimit={rules?.playersOnField} squadLimit={rules?.maxSquad} disabled={pending || locked} />
+        <TeamPlayerPicker title={t("Pemain {club}", { club: clubName })} players={players} squad={squad}
+          onChange={(next) => setDraft(dspDraft(players, next))}
+          starterLimit={rules?.playersOnField} squadLimit={squadLimit} disabled={pending || locked} />
       </fieldset>
 
       {error && <p role="alert" className="text-xs text-danger">{error}</p>}

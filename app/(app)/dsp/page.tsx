@@ -7,7 +7,7 @@ import { getOwnClubIds, requireCapability } from "@/lib/auth/session";
 import { coachOfClub, matchScopeFilter } from "@/lib/club-scope";
 import { can } from "@/lib/auth/rbac";
 import { db } from "@/lib/db";
-import { ageCategories, clubs, coaches, competitions, matchDspSubmissions, matchLineups, matches, tournaments } from "@/lib/db/schema";
+import { ageCategories, clubs, coaches, competitions, matchDspSubmissions, matchLineups, matches, players, tournaments } from "@/lib/db/schema";
 import { getEligibleMatchPlayers } from "@/lib/queries/match-roster";
 import { PageHeader } from "@/components/app/page-header";
 import { FilterSelect } from "@/components/app/list-controls";
@@ -60,9 +60,14 @@ export default async function DspPage({ searchParams }: { searchParams: Promise<
   const side = sides.find((s) => s.id === clubId);
   const submissions = chooser && chosen ? await db.select({ clubId: matchDspSubmissions.clubId }).from(matchDspSubmissions).where(eq(matchDspSubmissions.matchId, chosen.match.id)) : [];
 
+  const locked = !canSubmit || chosen?.match.status !== "scheduled" || chosen.match.period !== "not_started";
   const detail = chosen && clubId ? await Promise.all([
-    getEligibleMatchPlayers(chosen.match.tournamentId, [clubId]),
-    db.select().from(matchLineups).where(and(eq(matchLineups.matchId, chosen.match.id), eq(matchLineups.clubId, clubId))),
+    locked ? null : getEligibleMatchPlayers(chosen.match.tournamentId, [clubId]),
+    db.select({ id: matchLineups.playerId, role: matchLineups.role, jersey: matchLineups.shirtNumber,
+      name: players.fullName, position: players.position }).from(matchLineups)
+      .innerJoin(players, eq(players.id, matchLineups.playerId))
+      .where(and(eq(matchLineups.matchId, chosen.match.id), eq(matchLineups.clubId, clubId)))
+      .orderBy(asc(matchLineups.shirtNumber), asc(players.fullName)),
     db.select().from(matchDspSubmissions).where(and(eq(matchDspSubmissions.matchId, chosen.match.id), eq(matchDspSubmissions.clubId, clubId))),
     db.select({ rules: ageCategories.rules }).from(tournaments).leftJoin(ageCategories, eq(ageCategories.id, tournaments.ageCategoryId)).where(eq(tournaments.id, chosen.match.tournamentId)),
     isAdmin
@@ -102,9 +107,9 @@ export default async function DspPage({ searchParams }: { searchParams: Promise<
       })}
     </div>}
     {chosen && detail && coach && side ? <DspForm key={`${chosen.match.id}:${clubId}`} matchId={chosen.match.id} clubId={clubId!} clubName={club?.name ?? side.name} coach={coach}
-      players={detail[0]} initial={detail[1].map((p) => ({ playerId: p.playerId, role: p.role }))}
+      players={detail[0] ?? detail[1]} initial={detail[1].map((p) => ({ playerId: p.id, role: p.role }))}
       submission={detail[2][0] ? { coachName: detail[2][0].coachName, submittedAt: detail[2][0].submittedAt.toISOString() } : null}
-      locked={!canSubmit || chosen.match.status !== "scheduled" || chosen.match.period !== "not_started"} rules={detail[3][0]?.rules} />
+      locked={locked} rules={detail[3][0]?.rules} />
       : chooser ? <EmptyState title={t("Pilih SSB untuk mengisi DSP")} description={isAdmin ? t("Pilih tuan rumah atau tamu di atas, lalu pilih pelatih penanggung jawabnya.") : t("Kedua tim diasuh oleh Anda. Pilih tuan rumah atau tamu di atas.")} />
       : <EmptyState title={kus.length ? t("Pilih pertandingan untuk mengisi DSP") : isAdmin ? t("Belum ada pertandingan terjadwal") : t("Belum ada jadwal untuk klub Anda")} description={t("DSP berisi pemain klub sesuai KU pertandingan.")} />}
   </div>;
