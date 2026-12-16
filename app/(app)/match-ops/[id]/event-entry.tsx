@@ -11,12 +11,12 @@ import {
   ShieldCheck,
   Loader2,
   Plus,
-  Lock,
+  Clock3,
   Search,
   Check,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Select, Label } from "@/components/ui/input";
+import { Input, Select, Label } from "@/components/ui/input";
 import { toast } from "@/components/ui/toaster";
 import { ClubCrest } from "@/components/app/club-crest";
 import { cn } from "@/lib/utils";
@@ -126,16 +126,19 @@ export function EventForm({
   const [clubId, setClubId] = React.useState(player?.clubId ?? homeClub.id);
   const [playerId, setPlayerId] = React.useState(player?.id ?? "");
   const [relatedId, setRelatedId] = React.useState("");
-  // Every event is stamped with the match clock; the operator cannot change the minute.
-  const nowMinute = () => elapsedMinute(clock, clock.cap);
-  const [min, setMin] = React.useState(nowMinute);
+  // An empty draft is still a manual edit. Only null follows the clock.
+  const [draft, setDraft] = React.useState<string | null>(null);
+  const [liveMinute, setLiveMinute] = React.useState(() => elapsedMinute(clock, clock.cap));
   const ticking = clock.status === "live" && !!clock.clockStartedAt;
+  const minuteText = draft ?? String(ticking ? liveMinute : clock.currentMinute);
+  const min = Number(minuteText);
+  const invalidMinute = !/^\d+$/.test(minuteText) || min > clock.cap;
 
   React.useEffect(() => {
-    if (!ticking) return;
-    const timer = setInterval(() => setMin(elapsedMinute(clock, clock.cap)), 1000);
+    if (!ticking || draft !== null) return;
+    const timer = setInterval(() => setLiveMinute(elapsedMinute(clock, clock.cap)), 1000);
     return () => clearInterval(timer);
-  }, [ticking, clock]);
+  }, [ticking, clock, draft]);
 
   const meta = types.find((e) => e.type === type) ?? types[0];
   const club = clubId === homeClub.id ? homeClub : awayClub;
@@ -150,6 +153,7 @@ export function EventForm({
     });
 
   const submit = () => {
+    if (invalidMinute) return;
     if (meta.needsPlayer && !playerId) {
       toast.error(t("Pilih pemain terlebih dahulu"));
       return;
@@ -293,23 +297,42 @@ export function EventForm({
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <Label htmlFor="event-minute">{t("Menit::waktu")}</Label>
-          <div
+          <Input
             id="event-minute"
-            role="status"
-            aria-label={t("Menit {n}, terkunci", { n: min })}
-            className="flex h-10 w-24 items-center justify-center gap-1.5 rounded-full border border-line bg-surface-2 font-display text-xl tabular-nums text-ink-secondary"
-          >
-            {min}&rsquo;
-            <Lock className="size-3.5 text-ink-muted" aria-hidden />
-          </div>
+            inputMode="numeric"
+            required
+            value={minuteText}
+            disabled={pending}
+            onChange={(e) => setDraft(e.target.value)}
+            aria-invalid={invalidMinute}
+            aria-describedby={invalidMinute ? "event-minute-error" : undefined}
+            className="w-24 text-center font-display text-xl tabular-nums"
+          />
           <div className="mt-2 min-h-6 text-[11px]">
-            <span className="inline-flex items-center gap-1 rounded-full bg-surface-2 px-2.5 py-1 font-semibold text-ink-secondary">
-              <Lock className="size-3" />
-              {t("Terkunci · mengikuti waktu laga")}
-            </span>
+            {draft === null ? (
+              <span className="text-ink-secondary">{t("Mengikuti jam laga")}</span>
+            ) : (
+              <button
+                type="button"
+                disabled={pending}
+                className="inline-flex min-h-6 items-center gap-1 font-semibold text-brand hover:underline"
+                onClick={() => {
+                  setLiveMinute(elapsedMinute(clock, clock.cap));
+                  setDraft(null);
+                }}
+              >
+                <Clock3 className="size-3.5" aria-hidden />
+                {t("Ikuti jam laga")}
+              </button>
+            )}
           </div>
+          {invalidMinute && (
+            <p id="event-minute-error" role="alert" className="text-xs text-red-600">
+              {t("Masukkan menit bulat dari 0 sampai {max}.", { max: clock.cap })}
+            </p>
+          )}
         </div>
-        <Button size="lg" disabled={pending || (meta.related === "sub_in" && !relatedId)} onClick={submit} className="flex-1 sm:flex-none">
+        <Button size="lg" disabled={pending || invalidMinute || (meta.related === "sub_in" && !relatedId)} onClick={submit} className="flex-1 sm:flex-none">
           {pending ? <Loader2 className="animate-spin" /> : <Plus />}
           {t("Simpan ke Lini Masa")}
         </Button>

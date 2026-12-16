@@ -309,7 +309,7 @@ const eventSchema = z.object({
   clubId: z.string(),
   playerId: z.string().optional(),
   relatedPlayerId: z.string().optional(),
-  minute: z.coerce.number().int().min(0).max(130),
+  minute: z.string().regex(/^\d+$/).transform(Number).pipe(z.number().int().min(0).max(130)),
   note: z.string().optional(),
 });
 

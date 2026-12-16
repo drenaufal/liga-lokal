@@ -195,6 +195,19 @@ async function main() {
     assert.equal(ownGoal?.addedTime, 2);
     console.log("✓ Voided goals disappear from scorer lists; own goals credit the opponent and retain scorer details");
     console.log("✓ Quick undo protects another recorder's event and refreshes the score");
+    const manualCorner = (minute: number) => recordManualMatchEvent({
+      matchId: ids.match, type: "corner", clubId: ids.home, minute,
+    }, ids.op1);
+    for (const minute of [-1, 1.5, 71]) await assert.rejects(manualCorner(minute), /70/);
+    await manualCorner(0);
+    await db.update(s.matches).set({ status: "halftime" }).where(eq(s.matches.id, ids.match));
+    await manualCorner(35);
+    await db.update(s.matches).set({ status: "completed" }).where(eq(s.matches.id, ids.match));
+    await manualCorner(70);
+    const saved = await db.select().from(s.matchEvents).where(eq(s.matchEvents.matchId, ids.match));
+    for (const minute of [0, 35, 70]) {
+      assert(saved.some((e) => e.type === "corner" && e.clubId === ids.home && e.minute === minute && !e.voided));
+    }
     console.log("All multi-operator integration checks passed.");
   } finally {
     const pool = (globalThis as unknown as { mysqlPool?: { end: () => Promise<void> } }).mysqlPool;
