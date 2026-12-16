@@ -3,7 +3,7 @@ import { db } from "@/lib/db";
 import { matchEvents, matchLineups, matches } from "@/lib/db/schema";
 import { assertPlaying, assertSubstitution, assertParticipationHistory } from "@/lib/match-participation";
 import { matchDuration } from "@/lib/match-events";
-import { halfOf } from "@/lib/match-clock";
+import { clockCap, halfOf } from "@/lib/match-clock";
 import { recomputeMatchScore } from "@/lib/match-engine";
 import { getSafeT } from "@/lib/i18n/server";
 
@@ -17,6 +17,10 @@ export async function recordManualMatchEvent(v: {
     const [m] = await tx.select().from(matches).where(eq(matches.id, v.matchId)).for("update");
     if (!m || !["live", "halftime", "completed"].includes(m.status)) throw new Error(t("Mulai pertandingan terlebih dahulu."));
     if (v.clubId !== m.homeClubId && v.clubId !== m.awayClubId) throw new Error(t("Tim tidak ikut pertandingan ini."));
+    const duration = await matchDuration(m, tx);
+    const max = clockCap(duration);
+    if (!Number.isInteger(v.minute) || v.minute < 0 || v.minute > max)
+      throw new Error(t("Masukkan menit bulat dari 0 sampai {max}.", { max }));
     const lineups = await tx.select().from(matchLineups).where(eq(matchLineups.matchId, v.matchId));
     const events = await tx.select().from(matchEvents).where(and(eq(matchEvents.matchId, v.matchId), eq(matchEvents.voided, false)));
     if (!["corner", "offside"].includes(v.type) && !v.playerId) throw new Error(t("Pilih pemain terlebih dahulu."));
@@ -32,7 +36,7 @@ export async function recordManualMatchEvent(v: {
     // Cards are recorded here (the ⋯ form): a player's second yellow is a dismissal.
     let type = v.type;
     if (type === "yellow_card" && v.playerId && events.some((e) => e.playerId === v.playerId && e.type === "yellow_card")) type = "second_yellow";
-    const half = halfOf(await matchDuration(m, tx));
+    const half = halfOf(duration);
     const row = { matchId: v.matchId, type, minute: v.minute, period: v.minute > half ? "second_half" as const : "first_half" as const, clubId: v.clubId,
       playerId: v.playerId || null, relatedPlayerId: v.relatedPlayerId || null, createdAt: new Date(), createdBy: userId, detail: v.note ? { note: v.note } : undefined };
     if (v.type === "substitution") assertParticipationHistory(lineups, [...events, row], t);
